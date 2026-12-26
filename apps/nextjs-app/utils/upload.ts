@@ -59,11 +59,13 @@ export async function uploadFileWithRetry(
   options: {
     maxRetries?: number;
     initialDelayMs?: number;
+    contentType?: string;
     onRetry?: (attempt: number, error: Error) => void;
   } = {},
 ): Promise<void> {
   const maxRetries = options.maxRetries ?? MAX_RETRIES;
   const initialDelayMs = options.initialDelayMs ?? INITIAL_RETRY_DELAY_MS;
+  const contentType = options.contentType || file.type || "application/octet-stream";
 
   let lastError: Error | null = null;
 
@@ -84,7 +86,7 @@ export async function uploadFileWithRetry(
     try {
       const response = await fetch(uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": file.type },
+        headers: { "Content-Type": contentType },
         body: file,
       });
 

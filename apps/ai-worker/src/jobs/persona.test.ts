@@ -204,7 +204,7 @@ describe("persona", () => {
 
       expect(mockImagesGenerate).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: "gpt-image-1.5",
+          model: "gpt-image-2.6-flare",
           size: "512x512",
         })
       );

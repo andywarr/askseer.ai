@@ -22,3 +22,9 @@ export {
   buildConsolidationPrompt,
   type QualitativeAnalysisPromptOptions,
 } from "./qualitativeAnalysis.ts";
+
+export {
+  buildSessionInterpretationPrompt,
+  buildContextualConsolidationPrompt,
+  type ContextualInquiryPromptOptions,
+} from "./contextualInquiry.ts";

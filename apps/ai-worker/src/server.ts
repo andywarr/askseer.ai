@@ -17,6 +17,7 @@ import { processCognitiveWalkthrough } from "./jobs/cognitiveWalkthrough.ts";
 import { processHeuristicEvaluation } from "./jobs/heuristicEvaluation.ts";
 import { processPersona } from "./jobs/persona.ts";
 import { processQualitativeAnalysis } from "./jobs/qualitativeAnalysis.ts";
+import { processContextualInquiry } from "./jobs/contextualInquiry.ts";
 import { processLiveSession } from "./jobs/liveSession.ts";
 import { processInterview } from "./jobs/interview.ts";
 import { processGenerateTldr } from "./jobs/generateTldr.ts";
@@ -232,6 +233,17 @@ async function processJob(jobData: JobEnvelopeV2): Promise<boolean | null> {
         processingDuration: analyzeDuration,
       });
       return true;
+    case "contextual_inquiry":
+      await processContextualInquiry(
+        jobData as Parameters<typeof processContextualInquiry>[0],
+      );
+      await enqueueAutoTldr(jobData);
+      const ciDuration = Date.now() - processingStartTime;
+      logger.info("Contextual inquiry completed successfully", {
+        studyId: jobData.studyId,
+        processingDuration: ciDuration,
+      });
+      return true;
     case "live_session":
       await processLiveSession(
         jobData as Parameters<typeof processLiveSession>[0],
@@ -273,6 +285,7 @@ async function processJob(jobData: JobEnvelopeV2): Promise<boolean | null> {
           "cognitive_walkthrough",
           "persona",
           "qual_analysis",
+          "contextual_inquiry",
           "live_session",
           "interview",
           "generate_tldr",
@@ -344,7 +357,12 @@ logger.info("Environment configuration validated successfully", {
     persona: config.models.persona,
     deduplication: config.models.deduplication,
     qualitativeAnalysis: config.models.qualitativeAnalysis,
+    contextualInquiryVision: config.models.contextualInquiryVision,
+    contextualInquiryConsolidation:
+      config.models.contextualInquiryConsolidation,
     diarization: config.models.diarization,
+    transcription: config.models.transcription,
+    imageGeneration: config.models.imageGeneration,
   },
   processing: {
     heEvalConcurrency: config.processing.heEvalConcurrency,

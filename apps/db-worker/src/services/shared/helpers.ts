@@ -78,6 +78,8 @@ export function convertToStudyType(type: string): StudyType | null {
       return StudyType.PERSONA;
     case "QUAL_ANALYSIS":
       return StudyType.QUAL_ANALYSIS;
+    case "CONTEXTUAL_INQUIRY":
+      return StudyType.CONTEXTUAL_INQUIRY;
     case "LIVE_SESSION":
       return StudyType.LIVE_SESSION;
     case "INTERVIEW":

@@ -627,4 +627,64 @@ describe("qualitativeAnalysis", () => {
       expect(prompt).toContain("original spoken language");
     });
   });
+
+  describe("parseVttSegments", () => {
+    it("should parse WebVTT cues with HH:MM:SS.mmm and MM:SS.mmm timestamps", async () => {
+      const { parseVttSegments } = await import("./qualitativeAnalysis");
+      const vtt = [
+        "WEBVTT",
+        "",
+        "1",
+        "00:00:01.250 --> 00:00:04.500",
+        "Hello, welcome to the session.",
+        "",
+        "01:15.000 --> 01:22.400",
+        "<v Participant>I copy invoice numbers",
+        "into my Excel tracker.</v>",
+      ].join("\n");
+
+      const segments = parseVttSegments(vtt);
+      expect(segments).toHaveLength(2);
+      expect(segments[0]).toEqual({
+        start: 1.25,
+        end: 4.5,
+        text: "Hello, welcome to the session.",
+      });
+      expect(segments[1]).toEqual({
+        start: 75,
+        end: 82.4,
+        text: "I copy invoice numbers into my Excel tracker.",
+      });
+    });
+  });
+
+  describe("timed audio segmentation helpers", () => {
+    it("should choose bounded segment durations for gpt-transcribe", async () => {
+      const { computeAudioSegmentSeconds, supportsNativeVtt } = await import(
+        "./qualitativeAnalysis"
+      );
+      expect(supportsNativeVtt("whisper-1")).toBe(true);
+      expect(supportsNativeVtt("gpt-transcribe")).toBe(false);
+      expect(computeAudioSegmentSeconds(30)).toBe(30);
+      expect(computeAudioSegmentSeconds(600)).toBe(30);
+      expect(computeAudioSegmentSeconds(1440)).toBe(45);
+      expect(computeAudioSegmentSeconds(3600)).toBe(60);
+    });
+
+    it("should split chunk transcripts into timestamped utterance lines without stretching sparse speech", async () => {
+      const { formatChunkUtterances } = await import("./qualitativeAnalysis");
+      const lines = formatChunkUtterances(
+        "Is that regular large? Two large. That will be 7.16 total for you.",
+        180,
+        45,
+      );
+      expect(lines).toHaveLength(3);
+      expect(lines[0]).toBe("[00:03:00] Is that regular large?");
+      expect(lines[1]).toMatch(/^\[00:03:0\d\] Two large\.$/);
+      expect(lines[2]).toMatch(
+        /^\[00:03:0\d\] That will be 7\.16 total for you\.$/,
+      );
+      expect(formatChunkUtterances("   ...  ", 60, 45)).toEqual([]);
+    });
+  });
 });

@@ -17,6 +17,7 @@ import {
   HeuristicEvaluationPayloadV2,
   PersonaPayloadV2,
   QualAnalysisPayloadV2,
+  ContextualInquiryPayloadV2,
   TaskV2Enum,
   JobEnvelopeV2,
   FileSchema,
@@ -32,18 +33,21 @@ import {
   PERSONAL_WALKTHROUGH_COST_CENTS,
   PERSONAL_PERSONA_COST_CENTS,
   PERSONAL_QUAL_ANALYSIS_COST_CENTS,
+  PERSONAL_CONTEXTUAL_INQUIRY_COST_CENTS,
   PERSONAL_LIVE_SESSION_COST_CENTS,
   PERSONAL_INTERVIEW_COST_CENTS,
   COMPANY_EVALUATION_COST_CENTS,
   COMPANY_WALKTHROUGH_COST_CENTS,
   COMPANY_PERSONA_COST_CENTS,
   COMPANY_QUAL_ANALYSIS_COST_CENTS,
+  COMPANY_CONTEXTUAL_INQUIRY_COST_CENTS,
   COMPANY_LIVE_SESSION_COST_CENTS,
   COMPANY_INTERVIEW_COST_CENTS,
 } from "@/apps/shared/pricing";
 import {
   getStudyUploadLimitForTeam,
   getAnalysisUploadPolicyForTeam,
+  getContextualInquiryUploadPolicyForTeam,
 } from "@/apps/nextjs-app/lib/db/study";
 import {
   getStudy,
@@ -160,6 +164,7 @@ const cognitiveWalkthroughType = "cognitive_walkthrough";
 const heuristicEvaluationType = "heuristic_evaluation";
 const personaType = "persona";
 const qualAnalysisType = "qual_analysis";
+const contextualInquiryType = "contextual_inquiry";
 
 const STUDY_CONFIG = {
   cognitive_walkthrough: {
@@ -190,6 +195,13 @@ const STUDY_CONFIG = {
     personalCostCents: PERSONAL_QUAL_ANALYSIS_COST_CENTS,
     companyCostCents: COMPANY_QUAL_ANALYSIS_COST_CENTS,
   },
+  contextual_inquiry: {
+    type: contextualInquiryType,
+    logLabel: "Contextual Inquiry",
+    studyType: StudyType.CONTEXTUAL_INQUIRY,
+    personalCostCents: PERSONAL_CONTEXTUAL_INQUIRY_COST_CENTS,
+    companyCostCents: COMPANY_CONTEXTUAL_INQUIRY_COST_CENTS,
+  },
   live_session: {
     type: "live_session",
     logLabel: "Live Session",
@@ -213,7 +225,7 @@ type StudyKind = keyof typeof STUDY_CONFIG;
 // Type Definitions
 // ==========================================
 
-type StudyFile = z.infer<typeof FileSchema>;
+type StudyFile = z.infer<typeof FileSchema> & { identifier?: string };
 
 interface FinalizeStudyData {
   studyId: string;
@@ -284,6 +296,11 @@ function buildJobEnvelope(
 ): JobEnvelopeV2;
 function buildJobEnvelope(
   base: JobEnvelopeBase,
+  type: "contextual_inquiry",
+  payload: ContextualInquiryPayloadV2,
+): JobEnvelopeV2;
+function buildJobEnvelope(
+  base: JobEnvelopeBase,
   type: "live_session",
   payload: LiveSessionPayloadV2,
 ): JobEnvelopeV2;
@@ -300,6 +317,7 @@ function buildJobEnvelope(
     | HeuristicEvaluationPayloadV2
     | PersonaPayloadV2
     | QualAnalysisPayloadV2
+    | ContextualInquiryPayloadV2
     | LiveSessionPayloadV2
     | InterviewPayloadV2,
 ): JobEnvelopeV2 {
@@ -335,6 +353,7 @@ function buildStudyJobData(
     | HEPayloadWithFiles
     | PersonaPayloadV2
     | QualAnalysisPayloadV2
+    | ContextualInquiryPayloadV2
     | LiveSessionPayloadV2
     | InterviewPayloadV2,
 ): BuildJobDataResult {
@@ -423,6 +442,24 @@ function buildStudyJobData(
     };
   }
 
+  if (kind === "contextual_inquiry") {
+    const ciPayload = payload as ContextualInquiryPayloadV2;
+    const studyPayload: ContextualInquiryPayloadV2 = {
+      name: ciPayload.name,
+      goal: ciPayload.goal,
+      user: ciPayload.user,
+      context: ciPayload.context,
+      focusGuide: ciPayload.focusGuide,
+      files: ciPayload.files,
+      contextFiles: ciPayload.contextFiles,
+      personas: ciPayload.personas,
+    };
+    return {
+      success: true,
+      jobData: buildJobEnvelope(jobBase, "contextual_inquiry", studyPayload),
+    };
+  }
+
   return { success: false, error: "Unhandled study kind" };
 }
 
@@ -439,6 +476,7 @@ function getFilesToPersist(
     | HEPayloadWithFiles
     | PersonaPayloadV2
     | QualAnalysisPayloadV2
+    | ContextualInquiryPayloadV2
     | LiveSessionPayloadV2
     | InterviewPayloadV2,
 ): StudyFile[] {
@@ -448,8 +486,30 @@ function getFilesToPersist(
   }
   if (kind === "qual_analysis") {
     const anPayload = payload as QualAnalysisPayloadV2;
+    const interviewFiles: StudyFile[] = (anPayload.files ?? []).map((f) => ({
+      name: f.name,
+      key: f.key,
+      size: f.size,
+      type: f.type,
+      ...(f.participantLabel?.trim()
+        ? { identifier: f.participantLabel.trim() }
+        : {}),
+    }));
     // Combine interview files and context files
-    return [...(anPayload.files ?? []), ...(anPayload.contextFiles ?? [])];
+    return [...interviewFiles, ...(anPayload.contextFiles ?? [])];
+  }
+  if (kind === "contextual_inquiry") {
+    const ciPayload = payload as ContextualInquiryPayloadV2;
+    const videoFiles: StudyFile[] = (ciPayload.files ?? []).map((f) => ({
+      name: f.name,
+      key: f.key,
+      size: f.size,
+      type: f.type,
+      ...(f.participantLabel?.trim()
+        ? { identifier: f.participantLabel.trim() }
+        : {}),
+    }));
+    return [...videoFiles, ...(ciPayload.contextFiles ?? [])];
   }
   if (kind === "live_session") {
     const lsPayload = payload as LiveSessionPayloadV2;
@@ -512,11 +572,17 @@ async function generateUploadUrls(
 ) {
   const study = await getStudy(studyId, user.id, StudyType.UNKNOWN);
 
-  if (study.type === StudyType.QUAL_ANALYSIS) {
+  if (
+    study.type === StudyType.QUAL_ANALYSIS ||
+    study.type === StudyType.CONTEXTUAL_INQUIRY
+  ) {
     const team = user.selectedTeamId
       ? await getTeam(user.selectedTeamId)
       : null;
-    const policy = getAnalysisUploadPolicyForTeam(team);
+    const policy =
+      study.type === StudyType.CONTEXTUAL_INQUIRY
+        ? getContextualInquiryUploadPolicyForTeam(team)
+        : getAnalysisUploadPolicyForTeam(team);
 
     // 1. Enforce Max Files
     if (fileMetadata.length > policy.maxFiles) {
@@ -544,8 +610,12 @@ async function generateUploadUrls(
             fileSize: file.size,
             maxSize: policy.maxSizeBytes,
           });
+          const maxLabel =
+            policy.maxSizeMb >= 1024
+              ? `${Number((policy.maxSizeMb / 1024).toFixed(1))}GB`
+              : `${policy.maxSizeMb}MB`;
           throw new Error(
-            `File ${file.name} is too large. Maximum size is ${policy.maxSizeMb}MB.`,
+            `File ${file.name} is too large. Maximum size is ${maxLabel}.`,
           );
         }
 
@@ -1198,6 +1268,11 @@ export async function finalizeAndQueueStudy(
   payload: QualAnalysisPayloadV2,
 ): Promise<ActionResult | never>;
 export async function finalizeAndQueueStudy(
+  kind: "contextual_inquiry",
+  studyId: string,
+  payload: ContextualInquiryPayloadV2,
+): Promise<ActionResult | never>;
+export async function finalizeAndQueueStudy(
   kind: "live_session",
   studyId: string,
   payload: LiveSessionPayloadV2,
@@ -1215,6 +1290,7 @@ export async function finalizeAndQueueStudy(
     | HEPayloadWithFiles
     | PersonaPayloadV2
     | QualAnalysisPayloadV2
+    | ContextualInquiryPayloadV2
     | LiveSessionPayloadV2
     | InterviewPayloadV2,
 ) {
@@ -1503,6 +1579,12 @@ export async function retryStudy(studyId: string) {
         jobBase,
         task,
         basePayload as QualAnalysisPayloadV2,
+      );
+    } else if (task === "contextual_inquiry") {
+      jobData = buildJobEnvelope(
+        jobBase,
+        task,
+        basePayload as ContextualInquiryPayloadV2,
       );
     } else if (task === "live_session") {
       jobData = buildJobEnvelope(

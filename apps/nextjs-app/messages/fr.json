@@ -969,6 +969,10 @@
       "walkthrough": {
         "title": "Parcours",
         "description": "Testez la facilité avec laquelle les utilisateurs peuvent naviguer dans votre produit. Découvrez et corrigez les obstacles qui pourraient les empêcher de réaliser des tâches essentielles."
+      },
+      "inquiry": {
+        "title": "Enquête Contextuelle",
+        "description": "Importez des vidéos de travail réel observé et discuté. Générez un Diagramme d'Affinité et les cinq modèles de travail du Contextual Design appuyés par des preuves vidéo horodatées."
       }
     }
   },
@@ -982,7 +986,8 @@
     "interview": "Entretien",
     "analysis": "Analyse",
     "studies": "Études",
-    "edit": "Modifier"
+    "edit": "Modifier",
+    "inquiry": "Enquête Contextuelle"
   },
   "StudyCard": {
     "untitled": "Sans titre",
@@ -1207,7 +1212,10 @@
       "participantCountMax": "Maximum 24 sessions",
       "invalidDate": "Date invalide",
       "contextMax": "Le contexte doit contenir moins de {max} caractères.",
-      "discussionGuideMax": "Le guide de discussion doit contenir moins de {max} caractères."
+      "discussionGuideMax": "Le guide de discussion doit contenir moins de {max} caractères.",
+      "filesMinVideos": "Au moins un enregistrement vidéo doit être importé (.mp4, .mov, .webm, .mkv, .m4v).",
+      "videoFormatOnly": "Seuls les fichiers vidéo (.mp4, .mov, .webm, .mkv, .m4v) sont pris en charge.",
+      "filesExceedLimitFormatted": "{count, plural, =1 {Le fichier} other {Les fichiers}} {names} dépasse{count, plural, =1 {} other {nt}} la limite de {max}."
     },
     "common": {
       "evaluate": "Évaluer",
@@ -1668,6 +1676,26 @@
         "dissatisfied": "Insatisfait",
         "very-dissatisfied": "Très insatisfait"
       }
+    },
+    "inquiry": {
+      "videosLabel": "Importer les enregistrements vidéo d'enquête contextuelle",
+      "videosDesc": "Importez une ou plusieurs vidéos où un chercheur observe et discute du travail réel avec un participant.",
+      "videosDropText": "Déposez des vidéos ou cliquez pour importer",
+      "videosFormats": "Fichiers vidéo (.mp4, .mov, .webm, .mkv, .m4v) · Max {max} par fichier",
+      "participantLabelPlaceholder": "Nom du participant (ex. P{num})",
+      "participantLabelAria": "Nom du participant pour {name}",
+      "focusGoalLabel": "Objectif de recherche",
+      "focusGoalDesc": "Laissez vide pour que Seer déduise l'objectif à partir des enregistrements.",
+      "focusGoalPlaceholder": "ex., Comprendre comment les analystes rapprochent les factures mensuelles",
+      "targetUserFreeTextLabel": "Description de l'utilisateur cible",
+      "targetUserFreeTextPlaceholder": "ex., Analystes opérations seniors gérant plus de 50 fournisseurs",
+      "namePlaceholder": "Nom de l'étude ex., Enquête sur le rapprochement des factures",
+      "focusGuideLabel": "Guide d'observation ou d'entretien",
+      "focusGuidePlaceholder": "Collez les tâches clés, axes d'observation ou questions utilisés...",
+      "contextPlaceholder": "ex., Les participants ont été observés dans leur environnement de travail habituel...",
+      "supportingDocsLabel": "Documents de contexte ou artefacts",
+      "supportingDocsFormats": "Plans de recherche, guides ou photos d'artefacts physiques (.pdf, .docx, .txt, .png, .jpg)",
+      "submit": "Mener l'enquête"
     }
   },
   "FigmaConnectButton": {
@@ -1841,7 +1869,8 @@
       "evaluation": "Évaluation",
       "persona": "Persona",
       "analysis": "Analyse",
-      "study": "Étude"
+      "study": "Étude",
+      "inquiry": "Enquête Contextuelle"
     }
   },
   "WalkthroughDetail": {
@@ -2368,6 +2397,58 @@
       "es": "espagnol",
       "de": "allemand",
       "fr": "français"
+    }
+  },
+  "ContextualInquiryDetail": {
+    "breadcrumb": {
+      "studies": "Études",
+      "inquiry": "Enquête Contextuelle"
+    },
+    "contextualInquiry": "Enquête Contextuelle",
+    "untitled": "Enquête Contextuelle sans titre",
+    "untitledFile": "Sans titre",
+    "researchFocus": "Objectif de recherche",
+    "deleteOnlyOwner": "Seul le propriétaire ou un administrateur peut supprimer cette étude",
+    "shareOnlyOwner": "Seul le propriétaire ou un administrateur peut partager cette étude",
+    "showTimeline": "Afficher la chronologie ({count})",
+    "hideTimeline": "Masquer la chronologie ({count})",
+    "nav": {
+      "ariaLabel": "Sections du rapport",
+      "summary": "Résumé",
+      "affinity": "Affinité",
+      "sequence": "Séquence",
+      "flow": "Flux",
+      "artifacts": "Artefacts",
+      "culture": "Culture",
+      "environment": "Environnement",
+      "sessions": "Sessions"
+    },
+    "sections": {
+      "summaryTitle": "Résumé Exécutif",
+      "affinityTitle": "Diagramme d'Affinité",
+      "affinityDesc": "Thèmes transversaux, tendances et observations ancrées issues des enregistrements.",
+      "sequenceTitle": "Modèle de Séquence",
+      "sequenceDesc": "Déclencheurs, intentions, étapes ordonnées, blocages et contournements observés.",
+      "flowTitle": "Modèle de Flux",
+      "flowDesc": "Communication, transferts et échanges d'artefacts entre l'utilisateur principal, les collaborateurs, systèmes et outils.",
+      "artifactTitle": "Modèle d'Artefacts",
+      "artifactDesc": "Artefacts numériques et physiques utilisés, leur structure, blocages et contournements.",
+      "culturalTitle": "Modèle Culturel",
+      "culturalDesc": "Politiques organisationnelles, normes, attentes et pressions influençant le travail.",
+      "physicalTitle": "Modèle Physique & Environnement",
+      "physicalDesc": "Zones de travail, outils, déplacements ou changements de contexte et interruptions observées.",
+      "sessionsTitle": "Sessions, Preuves Vidéo & Notes d'Interprétation",
+      "sessionsDesc": "Consultez les enregistrements et les observations chronologiques. Cliquez sur un horodatage ci-dessus pour accéder directement à ce moment."
+    },
+    "empty": {
+      "summary": "Aucun résumé disponible.",
+      "affinity": "Aucun thème d'affinité n'a été identifié pour cette étude.",
+      "sequence": "Aucune séquence de tâches n'a été observée.",
+      "flow": "Aucun flux ni transfert entre acteurs n'a été observé.",
+      "artifact": "Aucun artefact numérique ou physique n'a été observé.",
+      "cultural": "Aucune influence culturelle ou contrainte organisationnelle n'a été observée.",
+      "physical": "Aucun détail d'environnement ou d'espace de travail n'a été capturé.",
+      "sessions": "Aucun enregistrement de session ou note d'interprétation disponible."
     }
   }
 }

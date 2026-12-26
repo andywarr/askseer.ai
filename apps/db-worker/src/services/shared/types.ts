@@ -5,8 +5,10 @@ import type {
   JobEnvelopeV2_CW,
   JobEnvelopeV2_PE,
   JobEnvelopeV2_AN,
+  JobEnvelopeV2_CI,
   JobEnvelopeV2_IV,
 } from "@/apps/shared/jobSchema.ts";
+import type { ContextualInquiryResult } from "@/apps/shared/contextualInquirySchema.ts";
 
 // Re-export for convenience
 export type V2JobData = JobEnvelopeV2;
@@ -15,6 +17,7 @@ export type {
   JobEnvelopeV2_CW,
   JobEnvelopeV2_PE,
   JobEnvelopeV2_AN,
+  JobEnvelopeV2_CI,
   JobEnvelopeV2_IV,
 };
 
@@ -97,6 +100,7 @@ export interface FileInput {
   key: string;
   size: number;
   type: string;
+  identifier?: string;
   figmaFileKey?: string;
   figmaNodeId?: string;
   figmaFrameName?: string;
@@ -171,4 +175,9 @@ export interface QualitativeAnalysisResultData {
 export interface QualitativeAnalysisData {
   studyData: JobEnvelopeV2_AN;
   result: QualitativeAnalysisResultData;
+}
+
+export interface ContextualInquiryData {
+  studyData: JobEnvelopeV2_CI;
+  result: ContextualInquiryResult;
 }

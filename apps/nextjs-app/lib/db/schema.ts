@@ -311,6 +311,153 @@ export const createQualAnalysisSchema = (
 export type QualAnalysisSchema = ReturnType<typeof createQualAnalysisSchema>;
 export type QualAnalysisFormValues = z.infer<QualAnalysisSchema>;
 
+const CI_VIDEO_EXTENSIONS = /\.(mp4|mov|webm|mkv|m4v)$/i;
+
+export const createContextualInquirySchema = (
+  policy: UploadPolicy,
+  t?: (key: string, values?: any) => string,
+) =>
+  z.object({
+    name: z
+      .string()
+      .trim()
+      .max(100, {
+        message: getMsg(
+          t,
+          "nameMax",
+          "The study name must be less than 100 characters.",
+          { max: 100 },
+        ),
+      })
+      .optional()
+      .default(""),
+    goal: z
+      .string()
+      .trim()
+      .max(1000, {
+        message: getMsg(
+          t,
+          "researchGoalMax",
+          "The research goal must be less than 1000 characters.",
+          { max: 1000 },
+        ),
+      })
+      .optional()
+      .default(""),
+    user: z
+      .string()
+      .trim()
+      .max(1000, {
+        message: getMsg(
+          t,
+          "userMax",
+          "Information about the target user must be less than 1000 characters.",
+          { max: 1000 },
+        ),
+      })
+      .optional()
+      .default(""),
+    focusGuide: z
+      .string()
+      .trim()
+      .max(5000, {
+        message: getMsg(
+          t,
+          "discussionGuideMax",
+          "The discussion guide must be less than 5000 characters.",
+          { max: 5000 },
+        ),
+      })
+      .optional()
+      .default(""),
+    context: z
+      .string()
+      .max(2000, {
+        message: getMsg(
+          t,
+          "contextMax",
+          "The context must be less than 2000 characters.",
+          { max: 2000 },
+        ),
+      })
+      .optional()
+      .default(""),
+    files: z
+      .array(z.instanceof(File))
+      .min(1, {
+        message: getMsg(
+          t,
+          "filesMinVideos",
+          "At least one video recording must be uploaded (.mp4, .mov, .webm, .mkv, .m4v).",
+        ),
+      })
+      .max(policy.maxFiles, {
+        message: getMsg(
+          t,
+          "filesMax",
+          `A maximum of ${policy.maxFiles} files can be uploaded.`,
+          { max: policy.maxFiles },
+        ),
+      })
+      .refine(
+        (files) => files.every((file) => file.size > 0),
+        getMsg(t, "fileSizeMin", "Each file must be greater than 0MB."),
+      )
+      .refine(
+        (files) => files.every((file) => file.size <= policy.maxSizeBytes),
+        (files) => {
+          const oversized = files
+            .filter((f) => f.size > policy.maxSizeBytes)
+            .map((f) => f.name);
+          const maxLabel =
+            policy.maxSizeMb >= 1024
+              ? `${Number((policy.maxSizeMb / 1024).toFixed(1))}GB`
+              : `${policy.maxSizeMb}MB`;
+          return {
+            message: getMsg(
+              t,
+              "filesExceedLimitFormatted",
+              `${oversized.length > 1 ? "Files" : "File"} ${oversized.join(", ")} exceed${oversized.length === 1 ? "s" : ""} the ${maxLabel} limit.`,
+              {
+                count: oversized.length,
+                names: oversized.join(", "),
+                max: maxLabel,
+              },
+            ),
+          };
+        },
+      )
+      .refine(
+        (files) =>
+          files.every(
+            (f) =>
+              f.type.startsWith("video/") || CI_VIDEO_EXTENSIONS.test(f.name),
+          ),
+        getMsg(
+          t,
+          "videoFormatOnly",
+          "Only video files (.mp4, .mov, .webm, .mkv, .m4v) are supported.",
+        ),
+      ),
+    contextFiles: z
+      .array(createBaseFileSchema(t))
+      .max(10, {
+        message: getMsg(
+          t,
+          "contextFilesMax",
+          "A maximum of 10 additional context files can be uploaded.",
+          { max: 10 },
+        ),
+      })
+      .optional()
+      .default([]),
+  });
+
+export type ContextualInquirySchema = ReturnType<
+  typeof createContextualInquirySchema
+>;
+export type ContextualInquiryFormValues = z.infer<ContextualInquirySchema>;
+
 export const createLiveSessionSchema = (
   policy: UploadPolicy,
   t?: (key: string, values?: any) => string,

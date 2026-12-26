@@ -28,7 +28,14 @@ import { getTranslations } from "next-intl/server";
 // Static study metadata definition mapping keys (disabled state is computed at runtime)
 interface StudyConfig {
   href: string;
-  key: "analysis" | "evaluation" | "live" | "interview" | "persona" | "walkthrough";
+  key:
+    | "analysis"
+    | "inquiry"
+    | "evaluation"
+    | "live"
+    | "interview"
+    | "persona"
+    | "walkthrough";
   badge?: "new" | "preview";
 }
 
@@ -36,6 +43,11 @@ const STUDY_CONFIGS: StudyConfig[] = [
   {
     href: "/analysis/new",
     key: "analysis",
+    badge: "new",
+  },
+  {
+    href: "/inquiry/new",
+    key: "inquiry",
     badge: "new",
   },
   {

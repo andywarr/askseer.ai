@@ -12,6 +12,7 @@ export const TaskV2Enum = z.enum([
   "heuristic_evaluation",
   "persona",
   "qual_analysis",
+  "contextual_inquiry",
   "live_session",
   "interview",
   "generate_tldr",
@@ -349,7 +350,9 @@ export const QualAnalysisPayloadV2Schema = z
     hypotheses: z.array(z.string()).optional(),
     discussionGuide: z.string().optional(),
     context: z.string().nullable().optional(),
-    files: z.array(FileSchema).optional(),
+    files: z
+      .array(FileSchema.extend({ participantLabel: z.string().optional() }))
+      .optional(),
     contextFiles: z.array(FileSchema).optional(), // Additional uploads like research plan, discussion guide docs
     personas: z
       .array(
@@ -361,6 +364,33 @@ export const QualAnalysisPayloadV2Schema = z
         }),
       )
       .optional(), // Linked personas for context
+  })
+  .strict();
+
+export const ContextualInquiryFileSchema = FileSchema.extend({
+  participantLabel: z.string().optional(),
+});
+
+export const ContextualInquiryPayloadV2Schema = z
+  .object({
+    name: z.string().optional(),
+    goal: z.string().optional(),
+    user: z.string().nullable().optional(),
+    context: z.string().nullable().optional(),
+    focusGuide: z.string().optional(),
+    files: z.array(ContextualInquiryFileSchema).optional(),
+    contextFiles: z.array(FileSchema).optional(),
+    personas: z
+      .array(
+        z.object({
+          studyId: z.string(),
+          personaId: z.string().optional(),
+          name: z.string().optional(),
+          description: z.string().optional(),
+          data: z.any().optional(),
+        }),
+      )
+      .optional(),
   })
   .strict();
 
@@ -474,6 +504,19 @@ export const JobEnvelopeV2Schema = z.discriminatedUnion("type", [
       userId: z.string(),
       teamId: z.string().optional(),
       companyId: z.string().optional().nullable(),
+      type: z.literal("contextual_inquiry"),
+      payload: ContextualInquiryPayloadV2Schema,
+      retry: z.boolean().optional(),
+      locale: z.enum(["en", "es", "fr", "de"]).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      version: z.literal(2),
+      studyId: z.string(),
+      userId: z.string(),
+      teamId: z.string().optional(),
+      companyId: z.string().optional().nullable(),
       type: z.literal("live_session"),
       payload: LiveSessionPayloadV2Schema,
       retry: z.boolean().optional(),
@@ -518,6 +561,9 @@ export type HeuristicEvaluationPayloadV2 = z.infer<
 export type PersonaPayloadV2 = z.infer<typeof PersonaPayloadV2Schema>;
 export type Persona = z.infer<typeof PersonaSchema>;
 export type QualAnalysisPayloadV2 = z.infer<typeof QualAnalysisPayloadV2Schema>;
+export type ContextualInquiryPayloadV2 = z.infer<
+  typeof ContextualInquiryPayloadV2Schema
+>;
 export type LiveSessionPayloadV2 = z.infer<typeof LiveSessionPayloadV2Schema>;
 export type InterviewPayloadV2 = z.infer<typeof InterviewPayloadV2Schema>;
 export type JobEnvelopeV2_CW = Extract<
@@ -532,6 +578,10 @@ export type JobEnvelopeV2_PE = Extract<JobEnvelopeV2, { type: "persona" }>;
 export type JobEnvelopeV2_AN = Extract<
   JobEnvelopeV2,
   { type: "qual_analysis" }
+>;
+export type JobEnvelopeV2_CI = Extract<
+  JobEnvelopeV2,
+  { type: "contextual_inquiry" }
 >;
 export type JobEnvelopeV2_LS = Extract<JobEnvelopeV2, { type: "live_session" }>;
 export type JobEnvelopeV2_IV = Extract<JobEnvelopeV2, { type: "interview" }>;

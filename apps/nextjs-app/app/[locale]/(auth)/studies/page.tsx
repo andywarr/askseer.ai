@@ -129,12 +129,13 @@ export default async function Page() {
           }
         }
       }
-      // Fallback: use qualitative analysis cover image for QUAL_ANALYSIS studies
-      if (!previewUrl && study.qualitativeAnalysis?.coverImageKey) {
+      // Fallback: use qualitative analysis or contextual inquiry cover image
+      const coverKey =
+        study.qualitativeAnalysis?.coverImageKey ||
+        study.contextualInquiry?.coverImageKey;
+      if (!previewUrl && coverKey) {
         try {
-          const result = await getPresignedUrls(
-            study.qualitativeAnalysis.coverImageKey,
-          );
+          const result = await getPresignedUrls(coverKey);
           previewUrl = result.success && result.data ? result.data : null;
         } catch (error) {
           logger.warn("Failed to get presigned URL for cover image", {

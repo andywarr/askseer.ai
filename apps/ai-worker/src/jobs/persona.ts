@@ -154,7 +154,7 @@ export async function generatePersonaImage(
     // Wrap OpenAI call with circuit breaker for fail-fast behavior
     response = await openAiBreaker.execute(() =>
       openai.images.generate({
-        model: "gpt-image-1.5",
+        model: config.models.imageGeneration,
         prompt,
         size,
         // Default output is base64 JSON
@@ -164,7 +164,7 @@ export async function generatePersonaImage(
     logger.error("Failed to call OpenAI Images API", {
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
-      model: "gpt-image-1.5",
+      model: config.models.imageGeneration,
       size,
     });
     throw error;

@@ -15,6 +15,16 @@ import { SharedCognitiveWalkthrough } from "@/apps/nextjs-app/app/[locale]/(no-a
 import { SharedPersonaView } from "@/apps/nextjs-app/app/[locale]/(no-auth)/shared/[token]/shared-persona-view";
 import { SharedAnalysisInsightsClient } from "@/apps/nextjs-app/app/[locale]/(no-auth)/shared/[token]/shared-analysis-insights-client";
 import { SharedTakeaways } from "@/apps/nextjs-app/app/[locale]/(no-auth)/shared/[token]/shared-takeaways";
+import { ContextualInquiryReport } from "@/apps/nextjs-app/components/contextual-inquiry/contextual-inquiry-report";
+import {
+  AffinityDiagramSchema,
+  ArtifactModelSchema,
+  CulturalModelSchema,
+  FlowModelSchema,
+  InterpretationNotesSchema,
+  PhysicalModelSchema,
+  SequenceModelSchema,
+} from "@/apps/shared/contextualInquirySchema";
 import Gallery from "@/apps/nextjs-app/components/study/gallery";
 import { TranslationProvider } from "@/apps/nextjs-app/components/i18n/translation-context";
 import { GlobalTranslateButton } from "@/apps/nextjs-app/components/i18n/global-translate-button";
@@ -140,6 +150,8 @@ export default async function SharedStudyPage(props: {
         return tShared("typeLabel.persona");
       case StudyType.QUAL_ANALYSIS:
         return tShared("typeLabel.analysis");
+      case StudyType.CONTEXTUAL_INQUIRY:
+        return tShared("typeLabel.inquiry");
       default:
         return tShared("typeLabel.study");
     }
@@ -203,6 +215,42 @@ export default async function SharedStudyPage(props: {
     );
   }
 
+  // Pre-sign extracted keyframes for shared Contextual Inquiry reports
+  const ciKeyframeUrlMap: Record<string, string> = {};
+  if (
+    study.type === StudyType.CONTEXTUAL_INQUIRY &&
+    (study as any).contextualInquiry
+  ) {
+    const ciData = (study as any).contextualInquiry;
+    const kfKeys = new Set<string>();
+    const parsedArt = ArtifactModelSchema.safeParse(ciData.artifactModel);
+    if (parsedArt.success) {
+      for (const a of parsedArt.data.artifacts) {
+        if (a.keyframeKey) kfKeys.add(a.keyframeKey);
+      }
+    }
+    const parsedNotes = InterpretationNotesSchema.safeParse(
+      ciData.interpretationNotes,
+    );
+    if (parsedNotes.success) {
+      for (const log of parsedNotes.data) {
+        for (const n of log.notes) {
+          if (n.keyframeKey) kfKeys.add(n.keyframeKey);
+        }
+      }
+    }
+    const kfList = Array.from(kfKeys);
+    const kfUrls = await Promise.all(
+      kfList.map(async (key) => {
+        const res = await getPublicPresignedUrl(key);
+        return res.success && res.data ? res.data : "";
+      }),
+    );
+    kfList.forEach((key, idx) => {
+      if (kfUrls[idx]) ciKeyframeUrlMap[key] = kfUrls[idx];
+    });
+  }
+
   return (
     <TranslationProvider studyId={study.id}>
       <div className="min-h-screen bg-white dark:bg-zinc-950">
@@ -246,10 +294,13 @@ export default async function SharedStudyPage(props: {
           </div>
 
           {/* Study details box */}
-          {study.type === StudyType.QUAL_ANALYSIS ? (
+          {study.type === StudyType.QUAL_ANALYSIS ||
+          study.type === StudyType.CONTEXTUAL_INQUIRY ? (
             <div className="mb-8 min-w-0 overflow-hidden rounded-lg bg-gray-100 p-6 text-sm dark:bg-zinc-800">
               {((study as any).qualitativeAnalysis?.goal ||
-                (study as any).qualitativeAnalysis?.inferredGoal) && (
+                (study as any).qualitativeAnalysis?.inferredGoal ||
+                (study as any).contextualInquiry?.goal ||
+                (study as any).contextualInquiry?.inferredGoal) && (
                 <div className="mb-4">
                   <p className="leading-5 font-semibold tracking-tight">
                     {tMeta("researchGoal")}
@@ -258,7 +309,9 @@ export default async function SharedStudyPage(props: {
                     <TranslationWrapper
                       text={
                         (study as any).qualitativeAnalysis?.goal ||
-                        (study as any).qualitativeAnalysis?.inferredGoal
+                        (study as any).qualitativeAnalysis?.inferredGoal ||
+                        (study as any).contextualInquiry?.goal ||
+                        (study as any).contextualInquiry?.inferredGoal
                       }
                       sourceLocale={study.locale || "en"}
                       inline
@@ -491,6 +544,62 @@ export default async function SharedStudyPage(props: {
                 }))}
               />
             )}
+
+          {study.type === StudyType.CONTEXTUAL_INQUIRY &&
+            (study as any).contextualInquiry && (() => {
+              const ci = (study as any).contextualInquiry;
+              const affinity = AffinityDiagramSchema.safeParse(ci.affinityDiagram);
+              const sequence = SequenceModelSchema.safeParse(ci.sequenceModel);
+              const flow = FlowModelSchema.safeParse(ci.flowModel);
+              const artifact = ArtifactModelSchema.safeParse(ci.artifactModel);
+              const cultural = CulturalModelSchema.safeParse(ci.culturalModel);
+              const physical = PhysicalModelSchema.safeParse(ci.physicalModel);
+              const notes = InterpretationNotesSchema.safeParse(ci.interpretationNotes);
+              return (
+                <ContextualInquiryReport
+                  summary={ci.summary || ""}
+                  affinityDiagram={affinity.success ? affinity.data : { themes: [] }}
+                  sequenceModel={sequence.success ? sequence.data : { sequences: [] }}
+                  flowModel={
+                    flow.success
+                      ? flow.data
+                      : { primaryActor: "", actors: [], flows: [], breakdowns: [] }
+                  }
+                  artifactModel={artifact.success ? artifact.data : { artifacts: [] }}
+                  culturalModel={
+                    cultural.success
+                      ? cultural.data
+                      : { coreRole: "", influencers: [], pressures: [], norms: [] }
+                  }
+                  physicalModel={
+                    physical.success
+                      ? physical.data
+                      : {
+                          environmentType: "digital",
+                          summary: "",
+                          zones: [],
+                          movementPaths: [],
+                          interruptions: [],
+                          evidence: [],
+                        }
+                  }
+                  interpretationNotes={notes.success ? notes.data : []}
+                  keyframeUrlMap={ciKeyframeUrlMap}
+                  studyLocale={study.locale || "en"}
+                  sourceFiles={study.files.map((file: any, index: number) => ({
+                    id: file.id,
+                    originalName: file.originalName || null,
+                    fileType: file.fileType || null,
+                    identifier: file.identifier || null,
+                    transcript: file.transcript || null,
+                    mediaUrl:
+                      (file.fileType || "").toUpperCase() === "VIDEO"
+                        ? presignedUrls[index] || null
+                        : null,
+                  }))}
+                />
+              );
+            })()}
         </div>
       </main>
 
