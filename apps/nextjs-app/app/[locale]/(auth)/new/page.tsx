@@ -21,58 +21,10 @@ import {
 } from "@/apps/nextjs-app/lib/db/data";
 import { NoFundsAlert } from "@/apps/nextjs-app/components/funds/no-funds-alert";
 import { StudyCard, type StudyCardData } from "./study-card";
+import { STUDY_CONFIGS, resolveStudyBadge } from "./study-configs";
 
 // Static study metadata (disabled state is computed at runtime)
 import { getTranslations } from "next-intl/server";
-
-// Static study metadata definition mapping keys (disabled state is computed at runtime)
-interface StudyConfig {
-  href: string;
-  key:
-    | "analysis"
-    | "inquiry"
-    | "evaluation"
-    | "live"
-    | "interview"
-    | "persona"
-    | "walkthrough";
-  badge?: "new" | "preview";
-}
-
-const STUDY_CONFIGS: StudyConfig[] = [
-  {
-    href: "/analysis/new",
-    key: "analysis",
-    badge: "new",
-  },
-  {
-    href: "/inquiry/new",
-    key: "inquiry",
-    badge: "new",
-  },
-  {
-    href: "/evaluation/new",
-    key: "evaluation",
-  },
-  {
-    href: "/live/new",
-    key: "live",
-    badge: "preview",
-  },
-  {
-    href: "/interview/new",
-    key: "interview",
-    badge: "new",
-  },
-  {
-    href: "/persona/new",
-    key: "persona",
-  },
-  {
-    href: "/walkthrough/new",
-    key: "walkthrough",
-  },
-];
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("NewStudyPage");
@@ -121,15 +73,17 @@ export default async function Page() {
     userId: user.id,
   });
 
-  // Build studies with runtime disabled states and translations
+  // Build studies with runtime disabled states, time-based badges, and translations
+  const now = new Date();
   const studies: StudyCardData[] = STUDY_CONFIGS.map((config) => {
     const isPersona = config.key === "persona";
+    const badgeType = resolveStudyBadge(config, now);
     return {
       href: config.href,
       title: t(`studies.${config.key}.title`),
       description: t(`studies.${config.key}.description`),
-      badge: config.badge ? t(`badges.${config.badge}`) : undefined,
-      badgeType: config.badge,
+      badge: badgeType ? t(`badges.${badgeType}`) : undefined,
+      badgeType,
       disabled: isPersona ? !canCreatePersonas : undefined,
       disabledMessage: isPersona && !canCreatePersonas ? t("disabledMessages.persona") : undefined,
     };
