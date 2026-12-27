@@ -6,13 +6,14 @@ import {
   CardTitle,
   CardDescription,
 } from "@/apps/nextjs-app/components/ui/card";
+import type { StudyBadgeType } from "./study-configs";
 
 export interface StudyCardData {
   href: string;
   title: string;
   description: string;
   badge?: string;
-  badgeType?: "new" | "preview";
+  badgeType?: StudyBadgeType;
   disabled?: boolean;
   disabledMessage?: string;
 }
