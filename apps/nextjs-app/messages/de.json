@@ -971,7 +971,7 @@
         "description": "Testen Sie, wie einfach Benutzer durch Ihr Produkt navigieren können. Entdecken und beheben Sie Hindernisse, die sie daran hindern könnten, wesentliche Aufgaben abzuschließen."
       },
       "inquiry": {
-        "title": "Kontextuelle Befragung",
+        "title": "Befragung",
         "description": "Laden Sie Videoaufnahmen realer Arbeitsabläufe hoch. Erstellen Sie ein Affinitätsdiagramm und alle fünf Contextual-Design-Arbeitsmodelle mit zeitstempelverknüpften Videobelegen."
       }
     }
@@ -987,7 +987,7 @@
     "analysis": "Analyse",
     "studies": "Studien",
     "edit": "Bearbeiten",
-    "inquiry": "Kontextuelle Befragung"
+    "inquiry": "Befragung"
   },
   "StudyCard": {
     "untitled": "Unbetitelt",
@@ -1870,7 +1870,7 @@
       "persona": "Persona",
       "analysis": "Analyse",
       "study": "Studie",
-      "inquiry": "Kontextuelle Befragung"
+      "inquiry": "Befragung"
     }
   },
   "WalkthroughDetail": {
@@ -2402,10 +2402,10 @@
   "ContextualInquiryDetail": {
     "breadcrumb": {
       "studies": "Studien",
-      "inquiry": "Kontextuelle Befragung"
+      "inquiry": "Befragung"
     },
-    "contextualInquiry": "Kontextuelle Befragung",
-    "untitled": "Unbenannte Kontextuelle Befragung",
+    "contextualInquiry": "Befragung",
+    "untitled": "Unbenannte Befragung",
     "untitledFile": "Unbenannt",
     "researchFocus": "Forschungsfokus",
     "deleteOnlyOwner": "Nur der Eigentümer oder ein Admin kann diese Studie löschen",

@@ -134,7 +134,7 @@ const STUDY_TYPE_OPTIONS = [
   { value: StudyType.HEURISTIC_EVALUATION, label: "Evaluation" },
   { value: StudyType.PERSONA, label: "Persona" },
   { value: StudyType.QUAL_ANALYSIS, label: "Analysis" },
-  { value: StudyType.CONTEXTUAL_INQUIRY, label: "Contextual Inquiry" },
+  { value: StudyType.CONTEXTUAL_INQUIRY, label: "Inquiry" },
   { value: StudyType.INTERVIEW, label: "Interview" },
 ] as const;
 

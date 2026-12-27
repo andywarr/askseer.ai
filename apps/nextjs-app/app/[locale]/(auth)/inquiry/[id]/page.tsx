@@ -20,7 +20,7 @@ import {
   buildDisplayUsers,
 } from "@/apps/nextjs-app/lib/utils/study-helpers";
 import { getUserImageUrl } from "@/apps/nextjs-app/lib/utils/user-image";
-import { getPresignedUrlsBatch } from "@/apps/nextjs-app/lib/actions/s3-actions";
+import { getPresignedUrlMap } from "@/apps/nextjs-app/lib/actions/s3-actions";
 import { getTranslations } from "next-intl/server";
 import {
   AffinityDiagramSchema,
@@ -210,14 +210,8 @@ export default async function Page(props: {
   const allKeys = Array.from(
     new Set([...fileKeys, ...keyframeKeys, ...personaPhotoKeys]),
   );
-  const presignedBatch =
-    allKeys.length > 0 ? await getPresignedUrlsBatch(allKeys) : [];
-  const urlByKey: Record<string, string> = {};
-  allKeys.forEach((key, idx) => {
-    if (presignedBatch[idx]) {
-      urlByKey[key] = presignedBatch[idx];
-    }
-  });
+  const urlByKey =
+    allKeys.length > 0 ? await getPresignedUrlMap(allKeys) : {};
 
   const extraS3Keys = [
     ...(ci.coverImageKey ? [ci.coverImageKey] : []),

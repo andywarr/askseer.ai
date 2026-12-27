@@ -82,7 +82,7 @@ export function getStudyTypeLabel(type: StudyType): string {
     case StudyType.QUAL_ANALYSIS:
       return "Analysis";
     case StudyType.CONTEXTUAL_INQUIRY:
-      return "Contextual Inquiry";
+      return "Inquiry";
     case StudyType.LIVE_SESSION:
       return "Live";
     case StudyType.INTERVIEW:

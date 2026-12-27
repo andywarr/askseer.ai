@@ -618,4 +618,76 @@ describe("processContextualInquiry pipeline", () => {
       sanitizeSpokenSummary("Participant asks colleague to pull four shots."),
     ).toBe("Participant asks colleague to pull four shots.");
   });
+
+  it("analyzes uploaded image context files via vision and injects them into Stage 2 consolidation", async () => {
+    mockGetFiles.mockResolvedValue([
+      {
+        id: "file-v1",
+        key: "studies/t1/s3/uploads/session.mp4",
+        originalName: "session.mp4",
+        fileType: "VIDEO",
+        transcript: "[00:00:15] Participant: I check the whiteboard schedule.",
+        identifier: "P1",
+      },
+      {
+        id: "file-img1",
+        key: "studies/t1/s3/uploads/whiteboard.png",
+        originalName: "whiteboard.png",
+        fileType: "IMAGE",
+        transcript: null,
+        identifier: null,
+      },
+    ]);
+
+    mockResponsesCreate
+      // 1st call: describeContextImages vision summary
+      .mockResolvedValueOnce({
+        output_text:
+          "Whiteboard shows shift rotation grid with handwritten sticky notes for key custody.",
+      })
+      // 2nd call: Stage 1 session video interpretation
+      .mockResolvedValueOnce(makeSessionVisionResponse("P1"))
+      // 3rd call: Stage 2 consolidation
+      .mockResolvedValueOnce(makeConsolidationResponse(["P1"]));
+
+    const job: JobEnvelopeV2_CI = {
+      version: 2,
+      studyId: "s3",
+      userId: "u1",
+      teamId: "t1",
+      type: "contextual_inquiry",
+      payload: {
+        name: "Whiteboard Inquiry",
+        goal: "Observe team shift coordination",
+        files: [
+          {
+            name: "session.mp4",
+            key: "studies/t1/s3/uploads/session.mp4",
+            size: 2048,
+            type: "video/mp4",
+            participantLabel: "P1",
+          },
+        ],
+        contextFiles: [
+          {
+            name: "whiteboard.png",
+            key: "studies/t1/s3/uploads/whiteboard.png",
+            size: 1024,
+            type: "image/png",
+          },
+        ],
+      },
+      locale: "en",
+    };
+
+    await processContextualInquiry(job);
+
+    expect(mockResponsesCreate).toHaveBeenCalledTimes(3);
+    const consolidationUserInput = mockResponsesCreate.mock.calls[2][0]
+      .input[1].content as string;
+    expect(consolidationUserInput).toContain("Supporting Context Images (whiteboard.png)");
+    expect(consolidationUserInput).toContain(
+      "Whiteboard shows shift rotation grid with handwritten sticky notes for key custody.",
+    );
+  });
 });

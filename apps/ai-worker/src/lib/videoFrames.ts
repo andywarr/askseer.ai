@@ -279,24 +279,36 @@ export async function extractVideoKeyframesFromPath(
       return [];
     }
 
-    const rawFrames: ExtractedKeyframe[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const buffer = Buffer.from(await readFile(join(workDir, files[i])));
+    const frameCandidates = files.map((file, i) => {
       const tsSeconds = parsedTimestamps[i] ?? i * periodicIntervalSec;
-      rawFrames.push({
+      return {
+        file,
         timestampSeconds: tsSeconds,
         timestampLabel: formatFrameTimestamp(tsSeconds),
+      };
+    });
+
+    // Cap frames before reading JPEGs into memory so long / high-motion videos stay bounded
+    const selectedCandidates = selectEvenlyCappedFrames(
+      frameCandidates,
+      maxFrames,
+    );
+
+    const capped: ExtractedKeyframe[] = [];
+    for (const candidate of selectedCandidates) {
+      const buffer = Buffer.from(await readFile(join(workDir, candidate.file)));
+      capped.push({
+        timestampSeconds: candidate.timestampSeconds,
+        timestampLabel: candidate.timestampLabel,
         buffer,
       });
     }
-
-    const capped = selectEvenlyCappedFrames(rawFrames, maxFrames);
 
     logger.info("Extracted video keyframes", {
       fileName,
       probedDuration,
       periodicIntervalSec,
-      rawFrameCount: rawFrames.length,
+      rawFrameCount: frameCandidates.length,
       selectedFrameCount: capped.length,
     });
 

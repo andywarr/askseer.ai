@@ -971,7 +971,7 @@
         "description": "Testez la facilité avec laquelle les utilisateurs peuvent naviguer dans votre produit. Découvrez et corrigez les obstacles qui pourraient les empêcher de réaliser des tâches essentielles."
       },
       "inquiry": {
-        "title": "Enquête Contextuelle",
+        "title": "Enquête",
         "description": "Importez des vidéos de travail réel observé et discuté. Générez un Diagramme d'Affinité et les cinq modèles de travail du Contextual Design appuyés par des preuves vidéo horodatées."
       }
     }
@@ -987,7 +987,7 @@
     "analysis": "Analyse",
     "studies": "Études",
     "edit": "Modifier",
-    "inquiry": "Enquête Contextuelle"
+    "inquiry": "Enquête"
   },
   "StudyCard": {
     "untitled": "Sans titre",
@@ -1870,7 +1870,7 @@
       "persona": "Persona",
       "analysis": "Analyse",
       "study": "Étude",
-      "inquiry": "Enquête Contextuelle"
+      "inquiry": "Enquête"
     }
   },
   "WalkthroughDetail": {
@@ -2402,10 +2402,10 @@
   "ContextualInquiryDetail": {
     "breadcrumb": {
       "studies": "Études",
-      "inquiry": "Enquête Contextuelle"
+      "inquiry": "Enquête"
     },
-    "contextualInquiry": "Enquête Contextuelle",
-    "untitled": "Enquête Contextuelle sans titre",
+    "contextualInquiry": "Enquête",
+    "untitled": "Enquête sans titre",
     "untitledFile": "Sans titre",
     "researchFocus": "Objectif de recherche",
     "deleteOnlyOwner": "Seul le propriétaire ou un administrateur peut supprimer cette étude",

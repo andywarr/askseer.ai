@@ -971,7 +971,7 @@
         "description": "Test how easily users can navigate your product. Discover and fix obstacles that might prevent them from completing essential tasks."
       },
       "inquiry": {
-        "title": "Contextual Inquiry",
+        "title": "Inquiry",
         "description": "Upload video recordings of real work being observed and discussed. Generate an Affinity Diagram and all five Contextual Design work models backed by timestamped video evidence."
       }
     }
@@ -987,7 +987,7 @@
     "analysis": "Analysis",
     "studies": "Studies",
     "edit": "Edit",
-    "inquiry": "Contextual Inquiry"
+    "inquiry": "Inquiry"
   },
   "StudyCard": {
     "untitled": "Untitled",
@@ -1870,7 +1870,7 @@
       "persona": "Persona",
       "analysis": "Analysis",
       "study": "Study",
-      "inquiry": "Contextual Inquiry"
+      "inquiry": "Inquiry"
     }
   },
   "WalkthroughDetail": {
@@ -2402,10 +2402,10 @@
   "ContextualInquiryDetail": {
     "breadcrumb": {
       "studies": "Studies",
-      "inquiry": "Contextual Inquiry"
+      "inquiry": "Inquiry"
     },
-    "contextualInquiry": "Contextual Inquiry",
-    "untitled": "Untitled Contextual Inquiry",
+    "contextualInquiry": "Inquiry",
+    "untitled": "Untitled Inquiry",
     "untitledFile": "Untitled",
     "researchFocus": "Research Focus",
     "deleteOnlyOwner": "Only the owner or an admin can delete this study",

@@ -308,6 +308,125 @@ function isVideoFile(file: File): boolean {
   return /\.(mp4|mov|webm|mkv|m4v|avi|mpeg)$/.test(name);
 }
 
+function isImageContextFile(file: File): boolean {
+  const fileType = (file.fileType || "").toUpperCase();
+  const name = (file.originalName || "").toLowerCase();
+  if (fileType === "IMAGE") return true;
+  return /\.(png|jpe?g|webp|gif)$/.test(name);
+}
+
+function inferImageMimeType(fileName: string): string {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".gif")) return "image/gif";
+  return "image/jpeg";
+}
+
+/**
+ * Analyze uploaded supporting context/artifact images (e.g., workspace photos,
+ * whiteboards, paper forms, screenshots) with the vision model so they inform
+ * Stage 2 Contextual Inquiry consolidation alongside text context documents.
+ */
+async function describeContextImages(
+  imageFiles: File[],
+  studyId: string,
+): Promise<string[]> {
+  const MAX_CONTEXT_IMAGES = 8;
+  const targets = imageFiles.filter((f) => Boolean(f.key)).slice(0, MAX_CONTEXT_IMAGES);
+  if (targets.length === 0) return [];
+
+  const userContent: Array<
+    | { type: "input_text"; text: string }
+    | { type: "input_image"; image_url: string; detail: "low" | "auto" }
+  > = [
+    {
+      type: "input_text",
+      text: "Inspect each supporting context/artifact image uploaded for this Contextual Inquiry study. For each image, provide a concise, strictly grounded summary covering: visible tools/artifacts, layout/structure, legible text/labels/sticky notes, and any visible workarounds or constraints. Do not invent details that are not visible.",
+    },
+  ];
+
+  const loadedNames: string[] = [];
+  for (const file of targets) {
+    const fileName = file.originalName || file.id;
+    try {
+      const presignedUrl = await getPresignedUrl(file.key || "");
+      const res = await fetch(presignedUrl);
+      if (!res.ok) {
+        logger.warn("Failed to download context image from S3", {
+          studyId,
+          fileId: file.id,
+          status: res.status,
+        });
+        continue;
+      }
+      const contentType =
+        res.headers?.get?.("content-type")?.split(";")[0]?.trim() ||
+        inferImageMimeType(fileName);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.byteLength === 0) continue;
+
+      loadedNames.push(fileName);
+      userContent.push({
+        type: "input_text",
+        text: `Supporting Context Image (${fileName}):`,
+      });
+      userContent.push({
+        type: "input_image",
+        image_url: `data:${contentType};base64,${buf.toString("base64")}`,
+        detail: targets.length <= 4 ? "auto" : "low",
+      });
+    } catch (err) {
+      logger.warn("Skipping unreadable context image", {
+        studyId,
+        fileId: file.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  if (loadedNames.length === 0) return [];
+
+  try {
+    const response = await openAiBreaker.execute(() =>
+      withRetry(
+        async () =>
+          openai.responses.create({
+            model: config.models.contextualInquiryVision,
+            stream: false,
+            input: [
+              {
+                role: "system",
+                content:
+                  "You are an expert Contextual Design researcher summarizing supporting artifact and workspace photos. Stay strictly grounded in what is visibly present in each image.",
+              },
+              { role: "user", content: userContent },
+            ],
+          }),
+        {
+          maxAttempts: 2,
+          operationName: `ci-context-images-${studyId}`,
+          context: { studyId, imageCount: loadedNames.length },
+        },
+      ),
+    );
+
+    const summaryText = response.output_text?.trim();
+    if (!summaryText) return [];
+
+    return [
+      `--- Supporting Context Images (${loadedNames.join(", ")}) ---\n${summaryText}\n--- End of Supporting Context Images ---`,
+    ];
+  } catch (err) {
+    logger.warn("Failed to analyze supporting context images, continuing without them", {
+      studyId,
+      imageCount: loadedNames.length,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return [];
+  }
+}
+
 interface ProcessedSession {
   file: File;
   participant: string;
@@ -815,14 +934,20 @@ export async function processContextualInquiry(
       contextFileCount: contextFiles.length,
     });
 
-    // 2. Parse optional non-image context files into text
+    // 2. Parse optional context files (documents into text + supporting images via vision)
+    const imageContextFiles = contextFiles.filter(isImageContextFile);
     const nonImageContextFiles = contextFiles.filter(
-      (f) => (f.fileType || "").toUpperCase() !== "IMAGE",
+      (f) => !isImageContextFile(f),
     );
-    const contextTextBlocks =
+    const [docContextBlocks, imageContextBlocks] = await Promise.all([
       nonImageContextFiles.length > 0
-        ? await buildFileContent(nonImageContextFiles)
-        : [];
+        ? buildFileContent(nonImageContextFiles)
+        : Promise.resolve([]),
+      imageContextFiles.length > 0
+        ? describeContextImages(imageContextFiles, studyId)
+        : Promise.resolve([]),
+    ]);
+    const contextTextBlocks = [...docContextBlocks, ...imageContextBlocks];
 
     // 3. Process each video recording with bounded concurrency (2 at a time)
     const processedSessions: ProcessedSession[] = [];
