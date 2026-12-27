@@ -388,4 +388,88 @@ describe("Contextual Inquiry Visual Diagrams", () => {
     const border = rectBorderPoint(100, 100, 100, 50, 200, 100, 4);
     expect(border).toEqual({ x: 154, y: 100 });
   });
+
+  it("highlights tall Sequence and Sessions nav tabs when scrolled to or passed", () => {
+    const rafSpy = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((cb) => {
+        cb(0);
+        return 1;
+      });
+
+    renderWithProviders(
+      <ContextualInquiryReport
+        summary="Executive summary text."
+        affinityDiagram={{ themes: [] }}
+        sequenceModel={{ sequences: [] }}
+        flowModel={{ primaryActor: "", actors: [], flows: [], breakdowns: [] }}
+        artifactModel={{ artifacts: [] }}
+        culturalModel={{ coreRole: "", influencers: [], pressures: [], norms: [] }}
+        physicalModel={{
+          environmentType: "physical",
+          summary: "",
+          zones: [],
+          movementPaths: [],
+          interruptions: [],
+          evidence: [],
+        }}
+        interpretationNotes={[]}
+        sourceFiles={[]}
+        keyframeUrlMap={{}}
+      />,
+    );
+
+    const mockRects = (tops: Record<string, number>) => {
+      for (const [id, top] of Object.entries(tops)) {
+        const el = document.getElementById(id);
+        if (el) {
+          vi.spyOn(el, "getBoundingClientRect").mockReturnValue({
+            top,
+            bottom: top + 5000,
+            left: 0,
+            right: 800,
+            width: 800,
+            height: 5000,
+            x: 0,
+            y: top,
+            toJSON: () => ({}),
+          } as DOMRect);
+        }
+      }
+    };
+
+    // Scroll into a very tall Sequence section (5000px tall)
+    mockRects({
+      summary: -1500,
+      affinity: -800,
+      sequence: -200,
+      flow: 4800,
+      artifacts: 5600,
+      culture: 6400,
+      environment: 7200,
+      sessions: 8000,
+    });
+    fireEvent.scroll(window);
+
+    const sequenceBtn = screen.getByRole("button", { name: "Sequence" });
+    expect(sequenceBtn.className).toContain("bg-zinc-900");
+
+    // Scroll into a very tall Sessions section (5000px tall)
+    mockRects({
+      summary: -9500,
+      affinity: -8800,
+      sequence: -8200,
+      flow: -3200,
+      artifacts: -2400,
+      culture: -1600,
+      environment: -800,
+      sessions: 40,
+    });
+    fireEvent.scroll(window);
+
+    const sessionsBtn = screen.getByRole("button", { name: "Sessions" });
+    expect(sessionsBtn.className).toContain("bg-zinc-900");
+
+    rafSpy.mockRestore();
+  });
 });

@@ -110,29 +110,67 @@ export function ContextualInquiryReport({
 
   const videoFiles = sourceFiles.filter((f) => f.mediaUrl);
 
-  // Highlight active section on scroll
+  // Highlight active section on scroll (position-based so arbitrarily tall sections
+  // like Sequence and Sessions always highlight reliably)
   useEffect(() => {
-    if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
+    if (typeof window === "undefined") {
       return;
     }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]?.target?.id) {
-          setActiveSection(visible[0].target.id as SectionId);
+
+    const ACTIVATION_OFFSET_PX = 120;
+    let rafId: number | null = null;
+    let scheduled = false;
+
+    const updateActiveSection = () => {
+      scheduled = false;
+      rafId = null;
+
+      const sections = SECTION_IDS.map((id) => ({
+        id,
+        el: document.getElementById(id),
+      })).filter(
+        (item): item is { id: SectionId; el: HTMLElement } => item.el !== null,
+      );
+
+      if (sections.length === 0) return;
+
+      // If scrolled to the very bottom, activate the last section even if short
+      const atBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 24;
+      if (atBottom && window.scrollY > 0) {
+        setActiveSection(sections[sections.length - 1].id);
+        return;
+      }
+
+      let current: SectionId = sections[0].id;
+      for (const { id, el } of sections) {
+        if (el.getBoundingClientRect().top <= ACTIVATION_OFFSET_PX) {
+          current = id;
+        } else {
+          break;
         }
-      },
-      { rootMargin: "-15% 0px -65% 0px", threshold: 0.05 },
-    );
+      }
+      setActiveSection(current);
+    };
 
-    for (const id of SECTION_IDS) {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    }
+    const onScrollOrResize = () => {
+      if (scheduled) return;
+      scheduled = true;
+      rafId = window.requestAnimationFrame(updateActiveSection);
+    };
 
-    return () => observer.disconnect();
+    updateActiveSection();
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
   }, []);
 
   const handleJump = useCallback((id: SectionId) => {
