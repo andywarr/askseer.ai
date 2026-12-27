@@ -2890,6 +2890,55 @@ export async function getQualitativeAnalysis(id: string, userId: string) {
   }
 }
 
+export async function getContextualInquiry(id: string, userId: string) {
+  logger.debug("Getting contextual inquiry", { studyId: id, userId });
+
+  const session = await isAuthenticated();
+
+  if (session.userId !== userId) {
+    logger.warn(
+      "User attempted to access another user's contextual inquiry",
+      {
+        sessionUserId: session.userId,
+        requestedUserId: userId,
+        studyId: id,
+      },
+    );
+    return null;
+  }
+
+  try {
+    const response = await fetch(
+      `${process.env.DB_WORKER_URL}/api/contextual-inquiry?studyId=${id}&userId=${userId}`,
+      {
+        cache: "no-store",
+      },
+    );
+    const { data: contextualInquiry } = await response.json();
+
+    if (!contextualInquiry) {
+      logger.warn("Contextual inquiry not found or access denied", {
+        studyId: id,
+        userId,
+      });
+      return null;
+    }
+
+    logger.info("Contextual inquiry data retrieved successfully", {
+      studyId: id,
+      userId,
+    });
+    return contextualInquiry;
+  } catch (error) {
+    logger.error("Error fetching contextual inquiry data", {
+      studyId: id,
+      userId,
+      error,
+    });
+    return null;
+  }
+}
+
 export async function updateQualitativeAnalysisSummary(
   qualitativeAnalysisId: string,
   summary: string,

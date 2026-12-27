@@ -969,6 +969,10 @@
       "walkthrough": {
         "title": "Walkthrough",
         "description": "Test how easily users can navigate your product. Discover and fix obstacles that might prevent them from completing essential tasks."
+      },
+      "inquiry": {
+        "title": "Inquiry",
+        "description": "Upload video recordings of real work being observed and discussed. Generate an Affinity Diagram and all five Contextual Design work models backed by timestamped video evidence."
       }
     }
   },
@@ -982,7 +986,8 @@
     "interview": "Interview",
     "analysis": "Analysis",
     "studies": "Studies",
-    "edit": "Edit"
+    "edit": "Edit",
+    "inquiry": "Inquiry"
   },
   "StudyCard": {
     "untitled": "Untitled",
@@ -1207,7 +1212,10 @@
       "participantCountMax": "Maximum 24 sessions",
       "invalidDate": "Invalid date",
       "contextMax": "The context must be less than {max} characters.",
-      "discussionGuideMax": "The discussion guide must be less than {max} characters."
+      "discussionGuideMax": "The discussion guide must be less than {max} characters.",
+      "filesMinVideos": "At least one video recording must be uploaded (.mp4, .mov, .webm, .mkv, .m4v).",
+      "videoFormatOnly": "Only video files (.mp4, .mov, .webm, .mkv, .m4v) are supported.",
+      "filesExceedLimitFormatted": "{count, plural, =1 {File} other {Files}} {names} exceed{count, plural, =1 {s} other {}} the {max} limit."
     },
     "common": {
       "evaluate": "Evaluate",
@@ -1668,6 +1676,26 @@
         "dissatisfied": "Dissatisfied",
         "very-dissatisfied": "Very dissatisfied"
       }
+    },
+    "inquiry": {
+      "videosLabel": "Upload contextual inquiry video recordings",
+      "videosDesc": "Upload one or more videos where an interviewer observes and discusses real work with a participant.",
+      "videosDropText": "Drop video recordings or click to upload",
+      "videosFormats": "Video files (.mp4, .mov, .webm, .mkv, .m4v) · Max {max} per file",
+      "participantLabelPlaceholder": "Participant label (e.g. P{num})",
+      "participantLabelAria": "Participant label for {name}",
+      "focusGoalLabel": "Research focus or goal",
+      "focusGoalDesc": "Leave blank to let Seer infer the research focus from the recordings.",
+      "focusGoalPlaceholder": "e.g., Understand how operations analysts reconcile monthly vendor invoices",
+      "targetUserFreeTextLabel": "Target user description",
+      "targetUserFreeTextPlaceholder": "e.g., Senior operations analysts managing 50+ vendor accounts",
+      "namePlaceholder": "Enter a name for the study e.g., Monthly Invoice Reconciliation Inquiry",
+      "focusGuideLabel": "Focus or discussion guide",
+      "focusGuidePlaceholder": "Paste the key tasks, work areas, or observation prompts used in the sessions...",
+      "contextPlaceholder": "e.g., Participants were observed in their normal working environment using internal ERP tools...",
+      "supportingDocsLabel": "Supporting context or artifact files",
+      "supportingDocsFormats": "Research plans, focus guides, or photos of physical artifacts (.pdf, .docx, .txt, .png, .jpg)",
+      "submit": "Conduct Inquiry"
     }
   },
   "FigmaConnectButton": {
@@ -1841,7 +1869,8 @@
       "evaluation": "Evaluation",
       "persona": "Persona",
       "analysis": "Analysis",
-      "study": "Study"
+      "study": "Study",
+      "inquiry": "Inquiry"
     }
   },
   "WalkthroughDetail": {
@@ -2368,6 +2397,58 @@
       "es": "Spanish",
       "de": "German",
       "fr": "French"
+    }
+  },
+  "ContextualInquiryDetail": {
+    "breadcrumb": {
+      "studies": "Studies",
+      "inquiry": "Inquiry"
+    },
+    "contextualInquiry": "Inquiry",
+    "untitled": "Untitled Inquiry",
+    "untitledFile": "Untitled",
+    "researchFocus": "Research Focus",
+    "deleteOnlyOwner": "Only the owner or an admin can delete this study",
+    "shareOnlyOwner": "Only the owner or an admin can share this study",
+    "showTimeline": "Show timeline ({count})",
+    "hideTimeline": "Hide timeline ({count})",
+    "nav": {
+      "ariaLabel": "Report sections",
+      "summary": "Summary",
+      "affinity": "Affinity",
+      "sequence": "Sequence",
+      "flow": "Flow",
+      "artifacts": "Artifacts",
+      "culture": "Culture",
+      "environment": "Environment",
+      "sessions": "Sessions"
+    },
+    "sections": {
+      "summaryTitle": "Executive Summary",
+      "affinityTitle": "Affinity Diagram",
+      "affinityDesc": "Cross-session themes, patterns, and grounded observations clustered from the recordings.",
+      "sequenceTitle": "Sequence Model",
+      "sequenceDesc": "Triggers, user intents, ordered work steps, breakdowns, and workarounds observed in context.",
+      "flowTitle": "Flow Model",
+      "flowDesc": "Communication, handoffs, and artifact exchange between the primary user, collaborators, systems, and tools.",
+      "artifactTitle": "Artifact Model",
+      "artifactDesc": "Digital and physical artifacts used during the work, their structure, breakdowns, and workarounds.",
+      "culturalTitle": "Cultural Model",
+      "culturalDesc": "Organizational policies, norms, expectations, and external pressures shaping how work gets done.",
+      "physicalTitle": "Physical & Environment Model",
+      "physicalDesc": "Workspace zones, tools, movement or context-switching paths, and interruptions observed in context.",
+      "sessionsTitle": "Sessions, Video Evidence & Interpretation Notes",
+      "sessionsDesc": "Review session recordings and chronological multimodal observations. Click any timestamp above to seek directly to that moment."
+    },
+    "empty": {
+      "summary": "No summary available.",
+      "affinity": "No affinity themes were identified for this study.",
+      "sequence": "No task sequences were observed.",
+      "flow": "No actor flows or handoffs were observed.",
+      "artifact": "No digital or physical artifacts were observed.",
+      "cultural": "No cultural influences or organizational constraints were observed.",
+      "physical": "No environment or workspace layout details were captured.",
+      "sessions": "No session recordings or interpretation notes are available."
     }
   }
 }

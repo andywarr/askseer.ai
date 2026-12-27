@@ -969,6 +969,10 @@
       "walkthrough": {
         "title": "Durchgang",
         "description": "Testen Sie, wie einfach Benutzer durch Ihr Produkt navigieren können. Entdecken und beheben Sie Hindernisse, die sie daran hindern könnten, wesentliche Aufgaben abzuschließen."
+      },
+      "inquiry": {
+        "title": "Befragung",
+        "description": "Laden Sie Videoaufnahmen realer Arbeitsabläufe hoch. Erstellen Sie ein Affinitätsdiagramm und alle fünf Contextual-Design-Arbeitsmodelle mit zeitstempelverknüpften Videobelegen."
       }
     }
   },
@@ -982,7 +986,8 @@
     "interview": "Interview",
     "analysis": "Analyse",
     "studies": "Studien",
-    "edit": "Bearbeiten"
+    "edit": "Bearbeiten",
+    "inquiry": "Befragung"
   },
   "StudyCard": {
     "untitled": "Unbetitelt",
@@ -1207,7 +1212,10 @@
       "participantCountMax": "Maximal 24 Sitzungen.",
       "invalidDate": "Ungültiges Datum.",
       "contextMax": "Der Kontext muss weniger als {max} Zeichen enthalten.",
-      "discussionGuideMax": "Der Diskussionsleitfaden muss weniger als {max} Zeichen enthalten."
+      "discussionGuideMax": "Der Diskussionsleitfaden muss weniger als {max} Zeichen enthalten.",
+      "filesMinVideos": "Mindestens eine Videoaufnahme muss hochgeladen werden (.mp4, .mov, .webm, .mkv, .m4v).",
+      "videoFormatOnly": "Es werden nur Videodateien (.mp4, .mov, .webm, .mkv, .m4v) unterstützt.",
+      "filesExceedLimitFormatted": "{count, plural, =1 {Die Datei} other {Die Dateien}} {names} überschreite{count, plural, =1 {t} other {n}} das Limit von {max}."
     },
     "common": {
       "evaluate": "Bewerten",
@@ -1668,6 +1676,26 @@
         "dissatisfied": "Unzufrieden",
         "very-dissatisfied": "Sehr unzufrieden"
       }
+    },
+    "inquiry": {
+      "videosLabel": "Videoaufnahmen der kontextuellen Befragung hochladen",
+      "videosDesc": "Laden Sie ein oder mehrere Videos hoch, in denen ein Interviewer reale Arbeit mit einem Teilnehmenden beobachtet und bespricht.",
+      "videosDropText": "Videos ablegen oder zum Hochladen klicken",
+      "videosFormats": "Videodateien (.mp4, .mov, .webm, .mkv, .m4v) · Max. {max} pro Datei",
+      "participantLabelPlaceholder": "Teilnehmer-Label (z. B. P{num})",
+      "participantLabelAria": "Teilnehmer-Label für {name}",
+      "focusGoalLabel": "Forschungsfokus oder Ziel",
+      "focusGoalDesc": "Leer lassen, damit Seer das Forschungsziel aus den Aufnahmen ableitet.",
+      "focusGoalPlaceholder": "z. B., Verstehen, wie Operations-Analysten monatliche Lieferantenrechnungen abgleichen",
+      "targetUserFreeTextLabel": "Beschreibung der Zielgruppe",
+      "targetUserFreeTextPlaceholder": "z. B., Senior Operations-Analysten mit über 50 Lieferantenkonten",
+      "namePlaceholder": "Studienname z. B., Rechnungsabgleich Kontextuelle Befragung",
+      "focusGuideLabel": "Beobachtungs- oder Gesprächsleitfaden",
+      "focusGuidePlaceholder": "Fügen Sie zentrale Aufgaben, Arbeitsbereiche oder Beobachtungsfragen ein...",
+      "contextPlaceholder": "z. B., Teilnehmende wurden in ihrer normalen Arbeitsumgebung beobachtet...",
+      "supportingDocsLabel": "Unterstützende Kontext- oder Artefaktdateien",
+      "supportingDocsFormats": "Forschungspläne, Leitfäden oder Fotos physischer Artefakte (.pdf, .docx, .txt, .png, .jpg)",
+      "submit": "Befragung durchführen"
     }
   },
   "FigmaConnectButton": {
@@ -1841,7 +1869,8 @@
       "evaluation": "Bewertung",
       "persona": "Persona",
       "analysis": "Analyse",
-      "study": "Studie"
+      "study": "Studie",
+      "inquiry": "Befragung"
     }
   },
   "WalkthroughDetail": {
@@ -2368,6 +2397,58 @@
       "es": "Spanisch",
       "de": "Deutsch",
       "fr": "Französisch"
+    }
+  },
+  "ContextualInquiryDetail": {
+    "breadcrumb": {
+      "studies": "Studien",
+      "inquiry": "Befragung"
+    },
+    "contextualInquiry": "Befragung",
+    "untitled": "Unbenannte Befragung",
+    "untitledFile": "Unbenannt",
+    "researchFocus": "Forschungsfokus",
+    "deleteOnlyOwner": "Nur der Eigentümer oder ein Admin kann diese Studie löschen",
+    "shareOnlyOwner": "Nur der Eigentümer oder ein Admin kann diese Studie teilen",
+    "showTimeline": "Zeitverlauf anzeigen ({count})",
+    "hideTimeline": "Zeitverlauf ausblenden ({count})",
+    "nav": {
+      "ariaLabel": "Berichtsabschnitte",
+      "summary": "Überblick",
+      "affinity": "Affinität",
+      "sequence": "Sequenz",
+      "flow": "Fluss",
+      "artifacts": "Artefakte",
+      "culture": "Kultur",
+      "environment": "Umgebung",
+      "sessions": "Sitzungen"
+    },
+    "sections": {
+      "summaryTitle": "Zusammenfassung",
+      "affinityTitle": "Affinitätsdiagramm",
+      "affinityDesc": "Sitzungsübergreifende Themen, Muster und belegte Beobachtungen aus den Aufnahmen.",
+      "sequenceTitle": "Sequenzmodell",
+      "sequenceDesc": "Auslöser, Absichten, geordnete Arbeitsschritte, Störungen und Workarounds im Kontext.",
+      "flowTitle": "Flussmodell",
+      "flowDesc": "Kommunikation, Übergaben und Artefaktaustausch zwischen Hauptnutzer, Kollegen, Systemen und Tools.",
+      "artifactTitle": "Artefaktmodell",
+      "artifactDesc": "Digitale und physische Artefakte im Einsatz, ihre Struktur, Probleme und Workarounds.",
+      "culturalTitle": "Kulturmodell",
+      "culturalDesc": "Organisatorische Richtlinien, Normen, Erwartungen und äußere Einflüsse auf die Arbeit.",
+      "physicalTitle": "Physisches & Umgebungsmodell",
+      "physicalDesc": "Arbeitsbereiche, Werkzeuge, Bewegungs- oder Kontextwechselpfade sowie beobachtete Unterbrechungen.",
+      "sessionsTitle": "Sitzungen, Videobelege & Interpretationsnotizen",
+      "sessionsDesc": "Sichten Sie Sitzungsvideos und chronologische Beobachtungen. Klicken Sie oben auf einen Zeitstempel, um direkt zu diesem Moment zu springen."
+    },
+    "empty": {
+      "summary": "Keine Zusammenfassung verfügbar.",
+      "affinity": "Für diese Studie wurden keine Affinitätsthemen identifiziert.",
+      "sequence": "Es wurden keine Aufgabensequenzen beobachtet.",
+      "flow": "Es wurden keine Akteursflüsse oder Übergaben beobachtet.",
+      "artifact": "Es wurden keine digitalen oder physischen Artefakte beobachtet.",
+      "cultural": "Es wurden keine kulturellen Einflüsse oder Einschränkungen beobachtet.",
+      "physical": "Es wurden keine Umgebungs- oder Arbeitsplatzdetails erfasst.",
+      "sessions": "Keine Sitzungsaufnahmen oder Interpretationsnotizen verfügbar."
     }
   }
 }

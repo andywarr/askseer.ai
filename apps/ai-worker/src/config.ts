@@ -53,11 +53,18 @@ export const config = {
   models: {
     heuristicEvaluation: process.env.HE_EVAL_MODEL || "gpt-6.1-terra",
     cognitiveWalkthrough: process.env.CW_MODEL || "gpt-6.1-terra",
-    persona: process.env.PERSONA_MODEL || "gpt-6.1-sol",
+    persona: process.env.PERSONA_MODEL || "gpt-6.3-astra",
     deduplication: process.env.DEDUPE_MODEL || "gpt-6-luna",
     qualitativeAnalysis:
-      process.env.QUALITATIVE_ANALYSIS_MODEL || "gpt-6.1-sol",
+      process.env.QUALITATIVE_ANALYSIS_MODEL || "gpt-6.3-astra",
+    contextualInquiryVision:
+      process.env.CI_VISION_MODEL || "gpt-6.1-terra",
+    contextualInquiryConsolidation:
+      process.env.CI_CONSOLIDATION_MODEL || "gpt-6.3-astra",
     diarization: process.env.DIARIZATION_MODEL || "gpt-6-luna",
+    transcription: process.env.TRANSCRIPTION_MODEL || "gpt-transcribe",
+    imageGeneration:
+      process.env.IMAGE_GENERATION_MODEL || "gpt-image-2.6-flare",
   },
 
   // Qualitative Analysis tuning

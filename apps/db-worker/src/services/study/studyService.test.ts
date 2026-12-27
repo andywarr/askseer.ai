@@ -405,6 +405,23 @@ describe("studyService - Study Operations", () => {
               insights: true,
             },
           },
+          contextualInquiry: {
+            include: {
+              personas: {
+                include: {
+                  persona: {
+                    select: {
+                      id: true,
+                      studyId: true,
+                      name: true,
+                      description: true,
+                      photoFileId: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
           heuristicEvaluation: {
             include: {
               results: {
@@ -587,6 +604,11 @@ describe("studyService - Study Operations", () => {
               coverImageKey: true,
             },
           },
+          contextualInquiry: {
+            select: {
+              coverImageKey: true,
+            },
+          },
         },
       });
       expect(result).toHaveLength(2);
@@ -711,6 +733,11 @@ describe("studyService - Study Operations", () => {
             },
           },
           qualitativeAnalysis: {
+            select: {
+              coverImageKey: true,
+            },
+          },
+          contextualInquiry: {
             select: {
               coverImageKey: true,
             },

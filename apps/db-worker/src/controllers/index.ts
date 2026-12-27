@@ -221,6 +221,12 @@ export {
   postAnalysisInsight,
 } from "./qualitativeAnalysisController.ts";
 
+// Re-export all contextual inquiry controllers
+export {
+  getContextualInquiry,
+  postContextualInquiry,
+} from "./contextualInquiryController.ts";
+
 // Re-export all interview-related controllers
 export {
   postInterviewInit,

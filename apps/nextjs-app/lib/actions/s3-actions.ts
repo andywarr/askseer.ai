@@ -442,6 +442,59 @@ export async function getPresignedUrlsBatch(keys: string[]): Promise<string[]> {
 }
 
 /**
+ * Generate presigned GET URLs for multiple keys in a single batch and return
+ * a `Record<key, signedUrl>` map. Unlike `getPresignedUrlsBatch`, failed or
+ * unauthorized keys are omitted without shifting other keys' URLs.
+ */
+export async function getPresignedUrlMap(
+  keys: string[],
+): Promise<Record<string, string>> {
+  const uniqueKeys = Array.from(new Set(keys.filter(Boolean)));
+  if (uniqueKeys.length === 0) return {};
+
+  try {
+    const user = await requireAuth();
+    const allowed = await getAllowedPrefixesForUser(user.id);
+
+    const entries = await Promise.all(
+      uniqueKeys.map(async (key): Promise<[string, string] | null> => {
+        if (!allowed.some((p) => key.startsWith(p))) {
+          logger.warn(
+            "Forbidden presigned GET URL request due to prefix mismatch",
+            { userId: user.id, key },
+          );
+          return null;
+        }
+        try {
+          const url = await generatePresignedGetUrl(key);
+          return [key, url];
+        } catch (error) {
+          logger.error("Error generating presigned GET URL in batch map", {
+            key,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return null;
+        }
+      }),
+    );
+
+    const urlMap: Record<string, string> = {};
+    for (const entry of entries) {
+      if (entry) {
+        urlMap[entry[0]] = entry[1];
+      }
+    }
+    return urlMap;
+  } catch (error) {
+    logger.error("Error in batch presigned URL map generation", {
+      keyCount: uniqueKeys.length,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return {};
+  }
+}
+
+/**
  * Generate a presigned URL for publicly shared content.
  *
  * ⚠️ SECURITY WARNING: This function does NOT require authentication.

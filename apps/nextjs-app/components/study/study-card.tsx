@@ -135,6 +135,8 @@ export const StudyCard = memo(function StudyCard({
         return tBreadcrumbs("persona");
       case StudyType.QUAL_ANALYSIS:
         return tBreadcrumbs("analysis");
+      case StudyType.CONTEXTUAL_INQUIRY:
+        return tBreadcrumbs("inquiry");
       case StudyType.LIVE_SESSION:
         return tBreadcrumbs("live");
       case StudyType.INTERVIEW:

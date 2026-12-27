@@ -19,7 +19,7 @@ import { z } from "zod";
 // Node imports
 import { randomUUID } from "crypto";
 import { execFile } from "child_process";
-import { writeFile, unlink, readFile } from "fs/promises";
+import { writeFile, unlink, readFile, mkdtemp, readdir, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { promisify } from "util";
@@ -50,6 +50,7 @@ import {
   buildConsolidationPrompt,
 } from "../prompts/index.ts";
 import { PDFParse } from "pdf-parse";
+import { parseDurationFromFfmpegStderr } from "../lib/videoFrames.ts";
 import type { File } from "../types.ts";
 
 // ============================================================================
@@ -217,12 +218,12 @@ try {
 }
 
 /**
- * Extract audio track from a video file using ffmpeg.
- * Converts to mp3 mono 16kHz (optimal for Whisper) which dramatically reduces file size.
- * Returns the extracted audio as a Buffer.
+ * Extract audio track from a local video file path using ffmpeg.
+ * Converts to mp3 mono 16kHz (48kbps) directly from disk to avoid buffering
+ * multi-GB video files in memory.
  */
-export async function extractAudioFromVideo(
-  videoBuffer: Buffer,
+export async function extractAudioFromVideoPath(
+  inputPath: string,
   fileName: string,
 ): Promise<Buffer> {
   if (!ffmpegPath) {
@@ -230,15 +231,9 @@ export async function extractAudioFromVideo(
   }
 
   const id = randomUUID();
-  const ext = fileName.split(".").pop() || "mov";
-  const inputPath = join(tmpdir(), `whisper-input-${id}.${ext}`);
   const outputPath = join(tmpdir(), `whisper-output-${id}.mp3`);
 
   try {
-    // Write video buffer to temp file
-    await writeFile(inputPath, videoBuffer);
-
-    // Extract audio as mono 16kHz mp3 (optimal for Whisper, very small file size)
     await execFileAsync(
       ffmpegPath,
       [
@@ -256,30 +251,450 @@ export async function extractAudioFromVideo(
         "-y", // overwrite
         outputPath,
       ],
-      { timeout: 120_000 },
-    ); // 2 minute timeout
+      { timeout: 300_000 }, // 5 minute timeout for large recordings
+    );
 
     const audioBuffer = Buffer.from(await readFile(outputPath));
 
-    logger.info("Audio extracted from video", {
+    logger.info("Audio extracted from video path", {
       fileName,
-      videoBytes: videoBuffer.byteLength,
       audioBytes: audioBuffer.byteLength,
-      compressionRatio: (
-        videoBuffer.byteLength / audioBuffer.byteLength
-      ).toFixed(1),
     });
 
     return audioBuffer;
   } finally {
-    // Clean up temp files
-    await unlink(inputPath).catch(() => {});
     await unlink(outputPath).catch(() => {});
   }
 }
 
 /**
- * Transcribe an audio or video file using OpenAI Whisper.
+ * Extract audio track from a video file buffer using ffmpeg.
+ * Converts to mp3 mono 16kHz (optimal for speech transcription) which dramatically reduces file size.
+ * Returns the extracted audio as a Buffer.
+ */
+export async function extractAudioFromVideo(
+  videoBuffer: Buffer,
+  fileName: string,
+): Promise<Buffer> {
+  if (!ffmpegPath) {
+    throw new Error("ffmpeg is not available for audio extraction");
+  }
+
+  const id = randomUUID();
+  const ext = fileName.split(".").pop() || "mov";
+  const inputPath = join(tmpdir(), `whisper-input-${id}.${ext}`);
+
+  try {
+    await writeFile(inputPath, videoBuffer);
+    return await extractAudioFromVideoPath(inputPath, fileName);
+  } finally {
+    await unlink(inputPath).catch(() => {});
+  }
+}
+
+/**
+ * Parse a WebVTT timestamp ("HH:MM:SS.mmm" or "MM:SS.mmm") into seconds.
+ */
+function parseVttTime(raw: string): number {
+  const cleaned = raw.trim().replace(",", ".");
+  const parts = cleaned.split(":");
+  if (parts.length === 3) {
+    return (
+      Number(parts[0]) * 3600 + Number(parts[1]) * 60 + Number(parts[2])
+    );
+  }
+  if (parts.length === 2) {
+    return Number(parts[0]) * 60 + Number(parts[1]);
+  }
+  return Number(cleaned) || 0;
+}
+
+/**
+ * Parse WebVTT text returned by `gpt-transcribe` (`response_format: "vtt"`)
+ * into timestamped segments `{ start, end, text }[]`.
+ */
+export function parseVttSegments(
+  vtt: string,
+): Array<{ start: number; end: number; text: string }> {
+  const segments: Array<{ start: number; end: number; text: string }> = [];
+  const blocks = vtt.replace(/\r\n/g, "\n").split(/\n{2,}/);
+
+  for (const block of blocks) {
+    const lines = block
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) continue;
+
+    const timingIdx = lines.findIndex((l) => l.includes("-->"));
+    if (timingIdx === -1) continue;
+
+    const timingMatch = lines[timingIdx].match(
+      /^(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{1,3})/,
+    );
+    if (!timingMatch) continue;
+
+    const text = lines
+      .slice(timingIdx + 1)
+      .join(" ")
+      .replace(/<\/?[^>]+>/g, "")
+      .trim();
+
+    if (!text) continue;
+
+    segments.push({
+      start: parseVttTime(timingMatch[1]),
+      end: parseVttTime(timingMatch[2]),
+      text,
+    });
+  }
+
+  return segments;
+}
+
+/**
+ * Extract segments + fallback plain text from either a WebVTT string
+ * (`gpt-transcribe` with `response_format: "vtt"`) or a JSON transcription object.
+ */
+function extractTranscriptionSegments(transcription: unknown): {
+  segments: Array<{ start: number; end: number; text: string }>;
+  plainText: string;
+} {
+  if (typeof transcription === "string") {
+    const segments = parseVttSegments(transcription);
+    const plainText = transcription
+      .replace(/^WEBVTT\b.*$/gm, "")
+      .trim();
+    return { segments, plainText };
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const obj = transcription as any;
+  if (Array.isArray(obj?.segments) && obj.segments.length > 0) {
+    return {
+      segments: obj.segments,
+      plainText: obj.text || "",
+    };
+  }
+  if (typeof obj?.text === "string") {
+    const vttSegs = obj.text.includes("-->") ? parseVttSegments(obj.text) : [];
+    return { segments: vttSegs, plainText: obj.text };
+  }
+  return { segments: [], plainText: "" };
+}
+
+/**
+ * Whether the configured transcription model natively supports `response_format: "vtt"`.
+ * Legacy `whisper-1` supports `vtt`; `gpt-transcribe` / `gpt-4o-transcribe*` return `json`/`text`.
+ */
+export function supportsNativeVtt(model: string): boolean {
+  return /^whisper/i.test(model);
+}
+
+/**
+ * Choose an ffmpeg audio segment duration (in seconds) so timed transcription with
+ * `gpt-transcribe` yields accurate timestamps while keeping total API calls bounded.
+ */
+export function computeAudioSegmentSeconds(durationSeconds: number): number {
+  if (durationSeconds <= 45) return Math.max(1, Math.ceil(durationSeconds));
+  if (durationSeconds <= 900) return 30; // <= 15 min -> max 30 chunks
+  if (durationSeconds <= 2700) return 45; // <= 45 min -> max 60 chunks
+  return Math.min(180, Math.max(60, Math.ceil(durationSeconds / 60)));
+}
+
+/**
+ * Split a chunk's transcribed text into timestamped utterance lines, interpolating
+ * timestamps within `[chunkStartSeconds, chunkStartSeconds + effectiveSpan]` so
+ * speaker diarization and video-frame alignment operate on turn-level lines.
+ */
+export function formatChunkUtterances(
+  rawText: string,
+  chunkStartSeconds: number,
+  chunkDurationSeconds: number,
+): string[] {
+  const cleaned = rawText.replace(/\s+/g, " ").trim();
+  // Skip empty or punctuation-only responses
+  if (!cleaned || !/[\p{L}\p{N}]/u.test(cleaned)) {
+    return [];
+  }
+
+  const rawSentences = cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  // Merge tiny non-question fragments with the prior utterance while keeping questions/answers distinct
+  const utterances: string[] = [];
+  for (const sentence of rawSentences) {
+    const prev = utterances[utterances.length - 1];
+    if (
+      prev &&
+      sentence.length < 18 &&
+      !prev.endsWith("?") &&
+      !sentence.endsWith("?") &&
+      prev.length + sentence.length + 1 <= 140
+    ) {
+      utterances[utterances.length - 1] = `${prev} ${sentence}`;
+    } else {
+      utterances.push(sentence);
+    }
+  }
+
+  if (utterances.length === 0) return [];
+
+  const wordCount = cleaned.split(/\s+/).filter(Boolean).length;
+  // Cap interpolation span to estimated speech duration (~2.5 words/sec) so sparse speech
+  // inside a 45s window isn't artificially stretched across the entire window.
+  const estimatedSpeechSpan = Math.min(
+    Math.max(1, chunkDurationSeconds - 1),
+    Math.max(1, wordCount / 2.5),
+  );
+
+  const totalChars = Math.max(1, cleaned.length);
+  let cursor = 0;
+
+  return utterances.map((utterance) => {
+    const ratio = Math.min(1, cursor / totalChars);
+    const offsetSec = Math.floor(ratio * estimatedSpeechSpan);
+    cursor += utterance.length + 1;
+    return `[${formatTimestamp(chunkStartSeconds + offsetSec)}] ${utterance}`;
+  });
+}
+
+/**
+ * Probe audio duration in seconds via `ffmpeg -i` stderr.
+ */
+async function probeAudioDuration(inputPath: string): Promise<number | null> {
+  if (!ffmpegPath) return null;
+  try {
+    await execFileAsync(ffmpegPath, ["-i", inputPath], { timeout: 15_000 });
+    return null;
+  } catch (err: unknown) {
+    const stderr =
+      typeof err === "object" && err !== null && "stderr" in err
+        ? String((err as { stderr?: unknown }).stderr || "")
+        : "";
+    return parseDurationFromFfmpegStderr(stderr);
+  }
+}
+
+/**
+ * Call OpenAI Audio Transcriptions API using `config.models.transcription`.
+ * Uses `vtt` only for models that natively support it (e.g. `whisper-1`), and `json`
+ * directly for `gpt-transcribe` to avoid wasted format-rejection retries.
+ */
+async function callTranscriptionApi(
+  file: Awaited<ReturnType<typeof toFile>>,
+  operationName: string,
+  options?: { preferJsonOnly?: boolean },
+): Promise<unknown> {
+  const tryVtt =
+    !options?.preferJsonOnly && supportsNativeVtt(config.models.transcription);
+
+  return withRetry(
+    async () => {
+      if (!tryVtt) {
+        return await openai.audio.transcriptions.create({
+          file,
+          model: config.models.transcription,
+          response_format: "json",
+        });
+      }
+
+      try {
+        return await openai.audio.transcriptions.create({
+          file,
+          model: config.models.transcription,
+          response_format: "vtt",
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const isFormatUnsupported =
+          /response_format|vtt|unsupported|invalid/i.test(msg);
+        if (!isFormatUnsupported) {
+          throw err;
+        }
+        logger.warn(
+          "Transcription model rejected VTT format; falling back to JSON",
+          {
+            model: config.models.transcription,
+            operationName,
+            error: msg,
+          },
+        );
+        return await openai.audio.transcriptions.create({
+          file,
+          model: config.models.transcription,
+          response_format: "json",
+        });
+      }
+    },
+    {
+      maxAttempts: 2,
+      operationName,
+    },
+  );
+}
+
+/**
+ * Split an audio buffer into time-aligned MP3 chunks via ffmpeg and transcribe each
+ * chunk with `gpt-transcribe` (`response_format: "json"`), reconstructing an accurate
+ * `[HH:MM:SS]` timestamped transcript.
+ *
+ * Returns `null` when ffmpeg is unavailable, the file is too short to split (<= 45s),
+ * or ffmpeg cannot parse the buffer (so callers can fall back to a single-shot call).
+ */
+async function transcribeAudioWithTimedChunks(
+  audioBuffer: Buffer,
+  fileName: string,
+): Promise<string | null> {
+  if (!ffmpegPath || audioBuffer.byteLength < 1024) {
+    return null;
+  }
+
+  const tempDir = await mkdtemp(join(tmpdir(), `transcribe-seg-${randomUUID()}-`));
+  const ext =
+    fileName.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "").toLowerCase() ||
+    "mp3";
+  const inputPath = join(tempDir, `input.${ext}`);
+
+  try {
+    await writeFile(inputPath, audioBuffer);
+    const duration = await probeAudioDuration(inputPath);
+    if (!duration || duration <= 45) {
+      return null;
+    }
+
+    const segmentSec = computeAudioSegmentSeconds(duration);
+    const outputPattern = join(tempDir, "chunk_%04d.mp3");
+    const canStreamCopy = ext === "mp3";
+
+    const ffmpegArgs = canStreamCopy
+      ? [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-i",
+          inputPath,
+          "-f",
+          "segment",
+          "-segment_time",
+          String(segmentSec),
+          "-reset_timestamps",
+          "1",
+          "-c",
+          "copy",
+          outputPattern,
+        ]
+      : [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-i",
+          inputPath,
+          "-vn",
+          "-ac",
+          "1",
+          "-ar",
+          "16000",
+          "-b:a",
+          "48k",
+          "-f",
+          "segment",
+          "-segment_time",
+          String(segmentSec),
+          "-reset_timestamps",
+          "1",
+          outputPattern,
+        ];
+
+    await execFileAsync(ffmpegPath, ffmpegArgs, { timeout: 180_000 });
+
+    const chunkFiles = (await readdir(tempDir))
+      .filter((f) => /^chunk_\d+\.mp3$/.test(f))
+      .sort();
+
+    if (chunkFiles.length === 0) {
+      return null;
+    }
+
+    logger.info("Transcribing audio in timed segments", {
+      fileName,
+      model: config.models.transcription,
+      durationSeconds: Math.round(duration),
+      segmentSeconds: segmentSec,
+      chunkCount: chunkFiles.length,
+    });
+
+    const CONCURRENCY = 6;
+    const chunkLines: string[][] = new Array(chunkFiles.length).fill([]);
+
+    for (let i = 0; i < chunkFiles.length; i += CONCURRENCY) {
+      const batch = chunkFiles.slice(i, i + CONCURRENCY);
+      await Promise.all(
+        batch.map(async (chunkName, offset) => {
+          const chunkIdx = i + offset;
+          const chunkStart = chunkIdx * segmentSec;
+          const chunkDur = Math.max(
+            1,
+            Math.min(segmentSec, duration - chunkStart),
+          );
+          try {
+            const chunkBuf = await readFile(join(tempDir, chunkName));
+            if (chunkBuf.byteLength < 256) return;
+            const file = await toFile(chunkBuf, chunkName);
+            const transcription = await callTranscriptionApi(
+              file,
+              `transcribe-seg-${fileName}-${chunkIdx}`,
+              { preferJsonOnly: true },
+            );
+            const { segments, plainText } =
+              extractTranscriptionSegments(transcription);
+            if (segments.length > 0) {
+              chunkLines[chunkIdx] = segments
+                .filter((s) => s.text.trim().length > 0)
+                .map(
+                  (s) =>
+                    `[${formatTimestamp(chunkStart + s.start)}] ${s.text.trim()}`,
+                );
+            } else if (plainText.trim()) {
+              chunkLines[chunkIdx] = formatChunkUtterances(
+                plainText,
+                chunkStart,
+                chunkDur,
+              );
+            }
+          } catch (err) {
+            logger.warn("Failed to transcribe timed audio segment", {
+              fileName,
+              chunkIdx,
+              chunkStart,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          }
+        }),
+      );
+    }
+
+    return chunkLines.flat().join("\n");
+  } catch (err) {
+    logger.warn(
+      "Timed audio segmentation failed; falling back to single-pass transcription",
+      {
+        fileName,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    );
+    return null;
+  } finally {
+    await rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/**
+ * Transcribe an audio or video file using the configured transcription model.
+ * For models without native VTT timestamps (such as `gpt-transcribe`), splits audio
+ * into time-aligned chunks via ffmpeg so every utterance gets an accurate `[HH:MM:SS]` marker.
  * Returns a timestamped transcript string, e.g.:
  *   [00:00:00] Hello, welcome to our interview.
  *   [00:05:42] So tell me about your experience with...
@@ -288,56 +703,55 @@ export async function transcribeFile(
   fileBuffer: Buffer,
   fileName: string,
 ): Promise<string> {
-  const file = await toFile(fileBuffer, fileName);
+  if (!supportsNativeVtt(config.models.transcription)) {
+    const segmented = await transcribeAudioWithTimedChunks(
+      fileBuffer,
+      fileName,
+    );
+    if (segmented !== null) {
+      return segmented;
+    }
+  }
 
-  const transcription = await withRetry(
-    async () => {
-      const result = await openai.audio.transcriptions.create({
-        file,
-        model: "whisper-1",
-        response_format: "verbose_json",
-        timestamp_granularities: ["segment"],
-      });
-      return result;
-    },
-    {
-      maxAttempts: 2,
-      operationName: `whisper-transcribe-${fileName}`,
-    },
+  const file = await toFile(fileBuffer, fileName);
+  const transcription = await callTranscriptionApi(
+    file,
+    `transcribe-${fileName}`,
   );
 
-  // Format segments with timestamps
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const segments = (transcription as any).segments as
-    | Array<{ start: number; end: number; text: string }>
-    | undefined;
+  const { segments, plainText } = extractTranscriptionSegments(transcription);
 
-  if (segments && segments.length > 0) {
+  if (segments.length > 0) {
     return segments
       .map((seg) => `[${formatTimestamp(seg.start)}] ${seg.text.trim()}`)
       .join("\n");
   }
 
-  // Fallback: return plain text if segments aren't available
-  return transcription.text || "";
+  const utterances = formatChunkUtterances(plainText, 0, 45);
+  return utterances.length > 0 ? utterances.join("\n") : plainText;
 }
 
 /**
- * Target chunk size for splitting large files (20 MB, under the 25 MB Whisper limit)
+ * Target chunk size for splitting large files (20 MB, under the 25 MB Audio API limit)
  */
 const CHUNK_TARGET_BYTES = 20 * 1024 * 1024;
 
 /**
- * Transcribe a large audio/video file by splitting into byte-sized chunks,
- * transcribing each via Whisper, and concatenating with adjusted timestamps.
- *
- * Splitting compressed audio at byte boundaries may cause minor artifacts at
- * chunk edges, but Whisper is robust enough to handle this for transcription.
+ * Transcribe a large audio/video file (>25 MB).
+ * Prefers ffmpeg time-aligned segmentation (producing small MP3 chunks with accurate
+ * timestamps), falling back to byte-sized chunks if ffmpeg segmentation is unavailable.
  */
 export async function transcribeLargeFile(
   buffer: Buffer,
   fileName: string,
 ): Promise<string> {
+  if (!supportsNativeVtt(config.models.transcription)) {
+    const segmented = await transcribeAudioWithTimedChunks(buffer, fileName);
+    if (segmented !== null) {
+      return segmented;
+    }
+  }
+
   const totalBytes = buffer.byteLength;
   const chunkCount = Math.ceil(totalBytes / CHUNK_TARGET_BYTES);
 
@@ -365,28 +779,15 @@ export async function transcribeLargeFile(
       const chunkFileName = `chunk_${i}.${ext}`;
       const file = await toFile(chunk, chunkFileName);
 
-      const transcription = await withRetry(
-        async () => {
-          const result = await openai.audio.transcriptions.create({
-            file,
-            model: "whisper-1",
-            response_format: "verbose_json",
-            timestamp_granularities: ["segment"],
-          });
-          return result;
-        },
-        {
-          maxAttempts: 2,
-          operationName: `whisper-chunk-${fileName}-${i}`,
-        },
+      const transcription = await callTranscriptionApi(
+        file,
+        `transcribe-chunk-${fileName}-${i}`,
       );
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const segments = (transcription as any).segments as
-        | Array<{ start: number; end: number; text: string }>
-        | undefined;
+      const { segments, plainText } =
+        extractTranscriptionSegments(transcription);
 
-      if (segments && segments.length > 0) {
+      if (segments.length > 0) {
         // Offset timestamps by the cumulative duration of prior chunks
         for (const seg of segments) {
           allSegments.push({
@@ -396,14 +797,14 @@ export async function transcribeLargeFile(
         }
         // Use the last segment's end time to estimate this chunk's duration
         cumulativeDurationSec += segments[segments.length - 1].end;
-      } else if (transcription.text) {
+      } else if (plainText) {
         // No segments — add as a single block with cumulative offset
         allSegments.push({
           timestamp: formatTimestamp(cumulativeDurationSec),
-          text: transcription.text.trim(),
+          text: plainText.trim(),
         });
-        // Estimate ~1 second per 15 words for duration offset
-        const wordCount = transcription.text.split(/\s+/).length;
+        // Estimate ~2.5 words per second for duration offset
+        const wordCount = plainText.split(/\s+/).length;
         cumulativeDurationSec += Math.max(wordCount / 2.5, 10);
       }
     } catch (error) {
@@ -437,6 +838,17 @@ export function isMediaFile(file: File): boolean {
   );
 }
 
+function formatFileBlock(
+  label: string,
+  file: File,
+  body: string,
+): string {
+  const participantSuffix = file.identifier
+    ? ` (Participant: ${file.identifier})`
+    : "";
+  return `--- ${label}: ${file.originalName}${participantSuffix} ---\n${body}\n--- End of ${file.originalName} ---`;
+}
+
 /**
  * Download a file from S3, parse its contents according to type.
  * Audio and video files are transcribed via Whisper to produce timestamped
@@ -460,7 +872,7 @@ export async function buildFileContent(files: File[]): Promise<string[]> {
           const label = isMediaFile(file)
             ? "Transcription"
             : "Transcript/Document";
-          return `--- ${label}: ${file.originalName} ---\n${file.transcript}\n--- End of ${file.originalName} ---`;
+          return formatFileBlock(label, file, file.transcript);
         }
 
         const presignedUrl = await getPresignedUrl(file.key || "");
@@ -541,7 +953,7 @@ export async function buildFileContent(files: File[]): Promise<string[]> {
                   }),
                 );
 
-                return `--- Transcription: ${file.originalName} ---\n${transcript}\n--- End of ${file.originalName} ---`;
+                return formatFileBlock("Transcription", file, transcript);
               } else {
                 return `[Media file: ${file.originalName} — chunked transcription produced no output. Please provide a pre-made transcript for best results.]`;
               }
@@ -554,9 +966,7 @@ export async function buildFileContent(files: File[]): Promise<string[]> {
 
             const transcript = await transcribeFile(buffer, whisperFileName);
 
-            content.push(
-              `--- Transcription: ${file.originalName} ---\n${transcript}\n--- End of ${file.originalName} ---`,
-            );
+            content.push(formatFileBlock("Transcription", file, transcript));
 
             logger.info("Whisper transcription complete", {
               fileName: file.originalName,
@@ -571,7 +981,7 @@ export async function buildFileContent(files: File[]): Promise<string[]> {
               }),
             );
 
-            return `--- Transcription: ${file.originalName} ---\n${transcript}\n--- End of ${file.originalName} ---`;
+            return formatFileBlock("Transcription", file, transcript);
           } catch (error) {
             logger.error("Failed to transcribe media file", {
               fileName: file.originalName,
@@ -619,7 +1029,7 @@ export async function buildFileContent(files: File[]): Promise<string[]> {
                 error: (err as Error).message,
               }),
             );
-            return `--- Transcript/Document: ${file.originalName} ---\n${text}\n--- End of ${file.originalName} ---`;
+            return formatFileBlock("Transcript/Document", file, text);
           } catch (error) {
             logger.warn("Failed to fetch/parse file", {
               fileName: file.originalName,

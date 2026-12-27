@@ -134,6 +134,7 @@ const STUDY_TYPE_OPTIONS = [
   { value: StudyType.HEURISTIC_EVALUATION, label: "Evaluation" },
   { value: StudyType.PERSONA, label: "Persona" },
   { value: StudyType.QUAL_ANALYSIS, label: "Analysis" },
+  { value: StudyType.CONTEXTUAL_INQUIRY, label: "Inquiry" },
   { value: StudyType.INTERVIEW, label: "Interview" },
 ] as const;
 
@@ -167,6 +168,8 @@ export function StudiesView({
         return tBreadcrumbs("persona");
       case StudyType.QUAL_ANALYSIS:
         return tBreadcrumbs("analysis");
+      case StudyType.CONTEXTUAL_INQUIRY:
+        return tBreadcrumbs("inquiry");
       case StudyType.LIVE_SESSION:
         return tBreadcrumbs("live");
       case StudyType.INTERVIEW:

@@ -86,6 +86,7 @@ const SURFACE_CONFIG: Record<
   | MenuSurface.PERSONA
   | MenuSurface.LIVE_SESSION
   | MenuSurface.ANALYSIS
+  | MenuSurface.CONTEXTUAL_INQUIRY
   | MenuSurface.INTERVIEW,
   MenuItem[]
 > = {
@@ -101,6 +102,13 @@ const SURFACE_CONFIG: Record<
   [MenuSurface.ANALYSIS]: [
     MenuItem.BOOKMARK,
     MenuItem.SHARE,
+    MenuItem.TRANSFER,
+    MenuItem.DELETE,
+  ],
+  [MenuSurface.CONTEXTUAL_INQUIRY]: [
+    MenuItem.BOOKMARK,
+    MenuItem.SHARE,
+    MenuItem.PRINT,
     MenuItem.TRANSFER,
     MenuItem.DELETE,
   ],

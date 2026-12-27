@@ -11,9 +11,11 @@ import type {
   JobEnvelopeV2_HE,
   JobEnvelopeV2_CW,
   JobEnvelopeV2_AN,
+  JobEnvelopeV2_CI,
   JobEnvelopeV2_LS,
   JobEnvelopeV2_IV,
 } from "@/apps/shared/jobSchema.ts";
+import type { ContextualInquiryResult } from "@/apps/shared/contextualInquirySchema.ts";
 import type { HEResultData, CWStepData } from "../types.ts";
 import type { QualitativeAnalysisResult } from "../jobs/qualitativeAnalysis.ts";
 
@@ -371,6 +373,39 @@ export async function addQualitativeAnalysis(
   });
 
   logger.info("Qualitative analysis saved to database successfully", {
+    studyId: jobData.studyId,
+  });
+}
+
+// ============================================================================
+// Contextual Inquiry Endpoints
+// ============================================================================
+
+/**
+ * Save contextual inquiry results to database
+ */
+export async function addContextualInquiry(
+  jobData: JobEnvelopeV2_CI,
+  result: ContextualInquiryResult,
+): Promise<void> {
+  const payload = JSON.stringify({ studyData: jobData, result });
+  const payloadSizeKB = (
+    new TextEncoder().encode(payload).length / 1024
+  ).toFixed(2);
+
+  logger.info("Saving contextual inquiry to database", {
+    studyId: jobData.studyId,
+    themeCount: result.affinityDiagram.themes.length,
+    sequenceCount: result.sequenceModel.sequences.length,
+    payloadSizeKB,
+  });
+
+  await fetchApi("/api/contextual-inquiry", {
+    method: "POST",
+    body: payload,
+  });
+
+  logger.info("Contextual inquiry saved to database successfully", {
     studyId: jobData.studyId,
   });
 }

@@ -47,6 +47,30 @@ export function getAnalysisUploadPolicyForTeam(
     : PERSONAL_TEAM_UPLOAD_POLICY;
 }
 
+const PERSONAL_CI_UPLOAD_POLICY: UploadPolicy = {
+  maxFiles: 8,
+  maxSizeMb: 5120,
+  maxSizeBytes: 5 * 1024 * 1024 * 1024, // 5 GB (S3 single PUT limit)
+  allowedTypes:
+    "video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-m4v,.mp4,.mov,.webm,.mkv,.m4v",
+  acceptsAudioVideo: true,
+};
+
+const COMPANY_CI_UPLOAD_POLICY: UploadPolicy = {
+  maxFiles: 24,
+  maxSizeMb: 5120,
+  maxSizeBytes: 5 * 1024 * 1024 * 1024, // 5 GB (S3 single PUT limit)
+  allowedTypes:
+    "video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-m4v,.mp4,.mov,.webm,.mkv,.m4v",
+  acceptsAudioVideo: true,
+};
+
+export function getContextualInquiryUploadPolicyForTeam(
+  team: { companyId?: string | null } | null | undefined,
+): UploadPolicy {
+  return team?.companyId ? COMPANY_CI_UPLOAD_POLICY : PERSONAL_CI_UPLOAD_POLICY;
+}
+
 export function getStudyTypeLabel(type: StudyType): string {
   switch (type) {
     case StudyType.COGNITIVE_WALKTHROUGH:
@@ -57,6 +81,8 @@ export function getStudyTypeLabel(type: StudyType): string {
       return "Persona";
     case StudyType.QUAL_ANALYSIS:
       return "Analysis";
+    case StudyType.CONTEXTUAL_INQUIRY:
+      return "Inquiry";
     case StudyType.LIVE_SESSION:
       return "Live";
     case StudyType.INTERVIEW:

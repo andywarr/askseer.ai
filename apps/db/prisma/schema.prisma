@@ -313,6 +313,7 @@ model Study {
   heuristicEvaluation  HeuristicEvaluation?
   persona              Persona?
   qualitativeAnalysis  QualitativeAnalysis?
+  contextualInquiry    ContextualInquiry?
   liveSessions         LiveSession[]
   interview            Interview?
   takeaways            StudyTakeaway[]
@@ -676,6 +677,7 @@ model Persona {
   // Back relation: cognitive walkthroughs that reference this persona GROUP (not specific version)
   cognitiveWalkthroughs CognitiveWalkthrough[]
   qualitativeAnalyses   QualitativeAnalysisPersona[]
+  contextualInquiries   ContextualInquiryPersona[]
   createdAt             DateTime                     @default(now())
   updatedAt             DateTime                     @updatedAt
 
@@ -722,6 +724,49 @@ model QualitativeAnalysisPersona {
 
   @@unique([qualitativeAnalysisId, personaId])
   @@index([qualitativeAnalysisId])
+  @@index([personaId])
+}
+
+model ContextualInquiry {
+  id            String  @id @default(cuid())
+  studyId       String  @unique
+  goal          String?
+  user          String? // Free-text target user description (optional)
+  context       String? @db.Text
+  focusGuide    String? @db.Text // User-provided focus/discussion guide
+  inferredGoal  String?
+  inferredGuide String? @db.Text
+  summary       String? @db.Text
+  coverImageKey String?
+
+  // Structured read-only outputs (typed & validated with Zod in apps/shared)
+  affinityDiagram     Json? // { themes: [...] }
+  sequenceModel       Json? // { sequences: [...] }
+  flowModel           Json? // { primaryActor, actors: [...], flows: [...] }
+  artifactModel       Json? // { artifacts: [...] }
+  culturalModel       Json? // { coreRole, influencers: [...] }
+  physicalModel       Json? // { environmentType, summary, zones: [...], movementPaths: [...], interruptions: [...] }
+  interpretationNotes Json? // Per-session timestamped visual + verbal notes & keyframe S3 keys
+
+  study    Study                      @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  personas ContextualInquiryPersona[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studyId])
+}
+
+model ContextualInquiryPersona {
+  id                  String @id @default(cuid())
+  contextualInquiryId String
+  personaId           String
+
+  contextualInquiry ContextualInquiry @relation(fields: [contextualInquiryId], references: [id], onDelete: Cascade)
+  persona           Persona           @relation(fields: [personaId], references: [id], onDelete: Cascade)
+
+  @@unique([contextualInquiryId, personaId])
+  @@index([contextualInquiryId])
   @@index([personaId])
 }
 
@@ -1036,6 +1081,7 @@ enum StudyType {
   COGNITIVE_WALKTHROUGH
   PERSONA
   QUAL_ANALYSIS
+  CONTEXTUAL_INQUIRY
   LIVE_SESSION
   INTERVIEW
   UNKNOWN

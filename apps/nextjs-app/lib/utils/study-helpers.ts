@@ -102,6 +102,8 @@ export function getStudyHref(type: StudyType, id: string): string | null {
       return `/walkthrough/${id}`;
     case StudyType.QUAL_ANALYSIS:
       return `/analysis/${id}`;
+    case StudyType.CONTEXTUAL_INQUIRY:
+      return `/inquiry/${id}`;
     case StudyType.LIVE_SESSION:
       return `/live/${id}`;
     case StudyType.INTERVIEW:

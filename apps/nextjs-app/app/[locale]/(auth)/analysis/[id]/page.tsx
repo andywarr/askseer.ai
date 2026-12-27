@@ -278,6 +278,7 @@ export default async function Page(props: { params: Promise<{ id: string; locale
                   key?: string;
                   originalName?: string;
                   fileType?: string;
+                  identifier?: string | null;
                 }) => {
                   const url = file.key ? fileUrlMap.get(file.key) : undefined;
                   return (
@@ -289,6 +290,11 @@ export default async function Page(props: { params: Promise<{ id: string; locale
                       className="flex shrink-0 items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 py-2 transition-colors hover:border-zinc-400 hover:bg-zinc-50"
                     >
                       <FileIcon fileType={file.fileType || null} />
+                      {file.identifier && (
+                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700">
+                          {file.identifier}
+                        </span>
+                      )}
                       <span className="max-w-40 truncate text-xs text-zinc-600">
                         {file.originalName || t("untitledFile")}
                       </span>

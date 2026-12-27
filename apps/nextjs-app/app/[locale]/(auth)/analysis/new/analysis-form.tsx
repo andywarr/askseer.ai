@@ -29,7 +29,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations, useLocale } from "next-intl";
 
 // Component imports
-import { Loader2, ChevronDown, ChevronUp, Plus, X, Upload } from "lucide-react";
+import {
+  Loader2,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  X,
+  Upload,
+  Video,
+  Music,
+  FileText,
+} from "lucide-react";
 import { StickyFormFooter } from "@/apps/nextjs-app/components/study/sticky-form-footer";
 import { InsufficientFundsMessage } from "@/apps/nextjs-app/components/funds/insufficient-funds-message";
 import { Button } from "@/apps/nextjs-app/components/ui/button";
@@ -76,10 +86,29 @@ interface AnalysisFormProps {
   teamName?: string | null;
 }
 
+interface InterviewFileEntry {
+  id: string;
+  file: File;
+  participantLabel: string;
+}
+
+function InterviewFileIcon({ file }: { file: File }) {
+  const type = (file.type || "").toLowerCase();
+  const name = (file.name || "").toLowerCase();
+  if (type.startsWith("video/") || /\.(mp4|mov|webm|mkv|m4v|avi)$/.test(name)) {
+    return <Video className="text-muted-foreground h-4 w-4 shrink-0" />;
+  }
+  if (type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/.test(name)) {
+    return <Music className="text-muted-foreground h-4 w-4 shrink-0" />;
+  }
+  return <FileText className="text-muted-foreground h-4 w-4 shrink-0" />;
+}
+
 export function AnalysisForm(props: AnalysisFormProps) {
   const { checkSession } = useSessionCheck();
   const tc = useTranslations("StudyWizardForms.common");
   const ta = useTranslations("StudyWizardForms.analysis");
+  const ti = useTranslations("StudyWizardForms.inquiry");
   const tv = useTranslations("StudyWizardForms.validation");
   const locale = useLocale();
 
@@ -90,8 +119,10 @@ export function AnalysisForm(props: AnalysisFormProps) {
   const [showOptionalFields, setShowOptionalFields] = useState(false);
   const [selectedPersonas, setSelectedPersonas] = useState<PersonaStudy[]>([]);
 
-  // Interview files (audio, video, transcripts)
-  const [interviewFiles, setInterviewFiles] = useState<File[]>([]);
+  // Interview files (audio, video, transcripts) with optional per-file participant label
+  const [interviewEntries, setInterviewEntries] = useState<
+    InterviewFileEntry[]
+  >([]);
   // Context files (research plan, discussion guide docs)
   const [contextFiles, setContextFiles] = useState<File[]>([]);
 
@@ -119,9 +150,22 @@ export function AnalysisForm(props: AnalysisFormProps) {
   const hasInsufficientFunds = props.balanceCents < props.studyCostCents;
 
   const isAnalysisDisabled =
-    loading ||
-    hasInsufficientFunds ||
-    interviewFiles.length === 0;
+    loading || hasInsufficientFunds || interviewEntries.length === 0;
+
+  const syncInterviewEntries = useCallback(
+    (entries: InterviewFileEntry[]) => {
+      setInterviewEntries(entries);
+      form.setValue(
+        "files",
+        entries.map((e) => e.file),
+        {
+          shouldValidate: true,
+          shouldDirty: true,
+        },
+      );
+    },
+    [form],
+  );
 
   // Interview file handlers
   const handleInterviewFileChange = useCallback(
@@ -129,29 +173,37 @@ export function AnalysisForm(props: AnalysisFormProps) {
       const newFiles = e.target.files ? Array.from(e.target.files) : [];
       if (newFiles.length === 0) return;
 
-      const combined = [...interviewFiles, ...newFiles].slice(
+      const newEntries: InterviewFileEntry[] = newFiles.map((file, idx) => ({
+        id: `${file.name}-${file.size}-${Date.now()}-${idx}`,
+        file,
+        participantLabel: "",
+      }));
+      const combined = [...interviewEntries, ...newEntries].slice(
         0,
         props.uploadPolicy.maxFiles,
       );
-      setInterviewFiles(combined);
-      form.setValue("files", combined, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
+      syncInterviewEntries(combined);
+      e.target.value = "";
     },
-    [interviewFiles, props.uploadPolicy.maxFiles, form],
+    [interviewEntries, props.uploadPolicy.maxFiles, syncInterviewEntries],
   );
 
   const handleRemoveInterviewFile = useCallback(
-    (index: number) => {
-      const updated = interviewFiles.filter((_, i) => i !== index);
-      setInterviewFiles(updated);
-      form.setValue("files", updated, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
+    (id: string) => {
+      syncInterviewEntries(interviewEntries.filter((entry) => entry.id !== id));
     },
-    [interviewFiles, form],
+    [interviewEntries, syncInterviewEntries],
+  );
+
+  const handleParticipantLabelChange = useCallback(
+    (id: string, label: string) => {
+      setInterviewEntries((prev) =>
+        prev.map((entry) =>
+          entry.id === id ? { ...entry, participantLabel: label } : entry,
+        ),
+      );
+    },
+    [],
   );
 
   // Context file handlers
@@ -197,17 +249,20 @@ export function AnalysisForm(props: AnalysisFormProps) {
       const droppedFiles = Array.from(e.dataTransfer.files);
       if (droppedFiles.length === 0) return;
 
-      const combined = [...interviewFiles, ...droppedFiles].slice(
+      const newEntries: InterviewFileEntry[] = droppedFiles.map(
+        (file, idx) => ({
+          id: `${file.name}-${file.size}-${Date.now()}-${idx}`,
+          file,
+          participantLabel: "",
+        }),
+      );
+      const combined = [...interviewEntries, ...newEntries].slice(
         0,
         props.uploadPolicy.maxFiles,
       );
-      setInterviewFiles(combined);
-      form.setValue("files", combined, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
+      syncInterviewEntries(combined);
     },
-    [interviewFiles, props.uploadPolicy.maxFiles, form, loading],
+    [interviewEntries, props.uploadPolicy.maxFiles, syncInterviewEntries, loading],
   );
 
   const handleContextDrop = useCallback(
@@ -282,7 +337,7 @@ export function AnalysisForm(props: AnalysisFormProps) {
         return;
       }
 
-      if (interviewFiles.length === 0) {
+      if (interviewEntries.length === 0) {
         form.setError("files", {
           type: "manual",
           message: tv("filesMinQual"),
@@ -294,9 +349,16 @@ export function AnalysisForm(props: AnalysisFormProps) {
       studyId = study.id;
 
       // Upload interview files
-      const uploadedInterviewFiles = await uploadFiles(
-        interviewFiles,
+      const uploadedInterviewFilesRaw = await uploadFiles(
+        interviewEntries.map((e) => e.file),
         study.id,
+      );
+      const uploadedInterviewFiles = uploadedInterviewFilesRaw.map(
+        (fileMeta, idx) => ({
+          ...fileMeta,
+          participantLabel:
+            interviewEntries[idx]?.participantLabel.trim() || undefined,
+        }),
       );
 
       // Upload context files if any
@@ -442,31 +504,56 @@ export function AnalysisForm(props: AnalysisFormProps) {
                       </div>
                     </div>
 
-                    {/* Interview file list */}
-                    {interviewFiles.length > 0 && (
+                    {/* Interview file list with optional per-file participant label */}
+                    {interviewEntries.length > 0 && (
                       <div className="mt-3 flex flex-col gap-2">
-                        {interviewFiles.map((file, index) => (
+                        {interviewEntries.map((entry, index) => (
                           <div
-                            key={`${file.name}-${index}`}
-                            className="flex items-center justify-between rounded-md border px-3 py-2"
+                            key={entry.id}
+                            className="flex flex-col gap-2 rounded-md border px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                           >
-                            <div className="flex flex-col">
-                              <span className="max-w-xs truncate text-sm font-medium">
-                                {file.name}
-                              </span>
-                              <span className="text-muted-foreground text-xs">
-                                {formatFileSize(file.size)}
-                              </span>
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <InterviewFileIcon file={entry.file} />
+                              <div className="flex min-w-0 flex-col">
+                                <span className="max-w-xs truncate text-sm font-medium">
+                                  {entry.file.name}
+                                </span>
+                                <span className="text-muted-foreground text-xs">
+                                  {formatFileSize(entry.file.size)}
+                                </span>
+                              </div>
                             </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              type="button"
-                              onClick={() => handleRemoveInterviewFile(index)}
-                              disabled={loading}
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
+                            <div className="flex items-center gap-2">
+                              <Input
+                                value={entry.participantLabel}
+                                onChange={(e) =>
+                                  handleParticipantLabelChange(
+                                    entry.id,
+                                    e.target.value,
+                                  )
+                                }
+                                placeholder={ti("participantLabelPlaceholder", {
+                                  num: index + 1,
+                                })}
+                                aria-label={ti("participantLabelAria", {
+                                  name: entry.file.name,
+                                })}
+                                className="h-8 w-44 text-xs"
+                                disabled={loading}
+                              />
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                type="button"
+                                onClick={() =>
+                                  handleRemoveInterviewFile(entry.id)
+                                }
+                                disabled={loading}
+                                aria-label={`Remove ${entry.file.name}`}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </div>
                         ))}
                       </div>

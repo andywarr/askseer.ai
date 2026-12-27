@@ -134,11 +134,122 @@ ${insights
   Implication: ${i.implication || "N/A"}`,
   )
   .join("\n")}`;
+  } else if (
+    studyType === "CONTEXTUAL_INQUIRY" &&
+    study.contextualInquiry
+  ) {
+    const ci = study.contextualInquiry as Record<string, unknown>;
+    const summary = (ci.summary as string) || "";
+    const affinity = (ci.affinityDiagram as {
+      themes?: Array<{
+        title: string;
+        groups?: Array<{ title: string; notes?: Array<{ observation: string }> }>;
+      }>;
+    }) || { themes: [] };
+    const sequenceModel = (ci.sequenceModel as {
+      sequences?: Array<{
+        title: string;
+        steps?: Array<{ action: string; isWorkaround?: boolean; breakdowns?: string[] }>;
+      }>;
+    }) || { sequences: [] };
+    const flowModel = (ci.flowModel as {
+      flows?: Array<{ label: string; hasBreakdown?: boolean; breakdownReason?: string }>;
+      breakdowns?: string[];
+    }) || {};
+    const artifactModel = (ci.artifactModel as {
+      artifacts?: Array<{ name: string; breakdowns?: string[]; workarounds?: string[] }>;
+    }) || {};
+    const culturalModel = (ci.culturalModel as {
+      influencers?: Array<{
+        name: string;
+        influence: string;
+        isConstraint?: boolean;
+        hasBreakdown?: boolean;
+        breakdownReason?: string;
+      }>;
+    }) || {};
+    const physicalModel = (ci.physicalModel as {
+      environmentType?: string;
+      summary?: string;
+      interruptions?: string[];
+    }) || {};
+
+    const sequenceBreakdowns = (sequenceModel.sequences || []).flatMap((seq) =>
+      (seq.steps || []).flatMap((step) => [
+        ...(step.breakdowns || []).map((b) => `[Sequence: ${seq.title}] Breakdown: ${b}`),
+        ...(step.isWorkaround
+          ? [`[Sequence: ${seq.title}] Workaround: ${step.action}`]
+          : []),
+      ]),
+    );
+    const flowBreakdowns = [
+      ...(flowModel.breakdowns || []).map((b) => `[Flow] Breakdown: ${b}`),
+      ...(flowModel.flows || [])
+        .filter((f) => f.hasBreakdown)
+        .map(
+          (f) =>
+            `[Flow: ${f.label}] Breakdown: ${f.breakdownReason || "Breakdown observed"}`,
+        ),
+    ];
+    const artifactSignals = (artifactModel.artifacts || []).flatMap((a) => [
+      ...(a.breakdowns || []).map((b) => `[Artifact: ${a.name}] Breakdown: ${b}`),
+      ...(a.workarounds || []).map((w) => `[Artifact: ${a.name}] Workaround: ${w}`),
+    ]);
+    const culturalSignals = (culturalModel.influencers || [])
+      .filter((inf) => inf.hasBreakdown || inf.isConstraint)
+      .map(
+        (inf) =>
+          `[Cultural: ${inf.name}] ${inf.breakdownReason || inf.influence}`,
+      );
+
+    const affinityDetails = (affinity.themes || [])
+      .map((t) => {
+        const groupLines = (t.groups || [])
+          .map((g) => {
+            const obs = (g.notes || [])
+              .slice(0, 3)
+              .map((n) => n.observation)
+              .join("; ");
+            return obs ? `${g.title} (${obs})` : g.title;
+          })
+          .join(" | ");
+        return `- ${t.title}: ${groupLines}`;
+      })
+      .join("\n");
+
+    resultsContext = `
+Study Type: Contextual Inquiry
+Study Name: ${studyName}
+Executive Summary: ${summary}
+
+Affinity Themes & Key Observations:
+${affinityDetails || "- None recorded"}
+
+Key Breakdowns, Workarounds & Constraints Across Work Models:
+${[...sequenceBreakdowns, ...flowBreakdowns, ...artifactSignals, ...culturalSignals]
+  .slice(0, 25)
+  .map((b) => `- ${b}`)
+  .join("\n") || "- None recorded"}
+
+Environment (${physicalModel.environmentType || "unknown"}):
+${physicalModel.summary || "N/A"}
+Interruptions: ${(physicalModel.interruptions || []).join("; ") || "None"}`;
   } else {
     resultsContext = `Study Type: ${studyType}\nStudy Name: ${studyName}\nNo detailed results available for TLDR generation.`;
   }
 
   const language = getLanguageName(locale);
+  const isAuditStudy =
+    studyType === "HEURISTIC_EVALUATION" ||
+    studyType === "COGNITIVE_WALKTHROUGH";
+
+  const prioritizationGuidance = isAuditStudy
+    ? `Focus on the most impactful findings. Prioritize issues by severity and frequency.
+Be specific and actionable — avoid generic advice.
+
+- **No Issues / No Violations Policy:** If there are no violated heuristics (or no issues/violations found in the study results), the TL;DR does not need to defend why there might not be any. The TL;DR is simply that there are no issues. There must not be any associated recommendations (i.e. the recommendations array of the takeaway must be empty). In this case, return exactly one takeaway with a title indicating that no issues were found, a brief description stating that no issues/violations were found, and a completely empty recommendations array.`
+    : `Focus on the most impactful patterns, workflow breakdowns, workarounds, and user needs observed in the study.
+Be specific and actionable — derive concrete product, design, or workflow recommendations directly from the findings (even when the study is exploratory and does not list formal usability violations). Always return 1 to 3 substantive takeaways whenever findings or a summary are present.`;
 
   return `You are a senior UX research analyst. Analyze the following study results and generate up to 3 key takeaways.
 
@@ -150,10 +261,7 @@ Each takeaway should:
 3. Include 1-3 specific, actionable recommendations
 4. **DO NOT** include or mention any severity ratings (such as 'Severity 3/4', 'Major', 'Cosmetic', or severity numbers/levels) in the title, description, or recommendations.
 
-Focus on the most impactful findings. Prioritize issues by severity and frequency.
-Be specific and actionable — avoid generic advice.
-
-- **No Issues / No Violations Policy:** If there are no violated heuristics (or no issues/violations found in the study results), the TL;DR does not need to defend why there might not be any. The TL;DR is simply that there are no issues. There must not be any associated recommendations (i.e. the recommendations array of the takeaway must be empty). In this case, return exactly one takeaway with a title indicating that no issues were found, a brief description stating that no issues/violations were found, and a completely empty recommendations array.
+${prioritizationGuidance}
 
 Here are the study results to analyze:
 ${wrapInXml("study_results", resultsContext)}
@@ -189,6 +297,13 @@ export async function processGenerateTldr(jobData: TldrJobData): Promise<void> {
     const prompt = buildTldrPrompt(study, jobData.locale);
 
     // Call OpenAI
+    const isAuditStudy =
+      study.type === "HEURISTIC_EVALUATION" ||
+      study.type === "COGNITIVE_WALKTHROUGH";
+    const systemPrompt = isAuditStudy
+      ? `You are a senior UX research analyst. You provide concise, actionable takeaways from research studies. If there are no violated heuristics or issues found in the study results, the TL;DR does not need to defend why there might not be any. The TL;DR is simply that there are no issues. There does not need to be any associated recommendations. Do not include severity ratings in the takeaways.`
+      : `You are a senior UX research analyst. You provide concise, actionable takeaways and recommendations synthesized from qualitative research and contextual inquiry studies (work models, breakdowns, workarounds, affinity themes, and executive summaries). Do not include severity ratings in the takeaways.`;
+
     const response = await withRetry(
       async () => {
         const params: OpenAI.Responses.ResponseCreateParamsNonStreaming = {
@@ -198,7 +313,7 @@ export async function processGenerateTldr(jobData: TldrJobData): Promise<void> {
             {
               role: "system",
               content:
-                `You are a senior UX research analyst. You provide concise, actionable takeaways from research studies. If there are no violated heuristics or issues found in the study results, the TL;DR does not need to defend why there might not be any. The TL;DR is simply that there are no issues. There does not need to be any associated recommendations. Do not include severity ratings in the takeaways.${(() => { const lang = getLanguageName(jobData.locale); return lang !== "English" ? `\n\nIMPORTANT: The entire key takeaways document (including the title, description, and recommendations of each takeaway) MUST be written in ${lang}.` : ""; })()}`,
+                `${systemPrompt}${(() => { const lang = getLanguageName(jobData.locale); return lang !== "English" ? `\n\nIMPORTANT: The entire key takeaways document (including the title, description, and recommendations of each takeaway) MUST be written in ${lang}.` : ""; })()}`,
             },
             {
               role: "user",

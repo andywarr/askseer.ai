@@ -12,6 +12,7 @@ import heuristicEvaluationRoutes from "@/apps/db-worker/src/routes/heuristicEval
 import heuristicManagementRoutes from "@/apps/db-worker/src/routes/heuristicManagementRoutes.ts";
 import notificationRoutes from "@/apps/db-worker/src/routes/notificationRoutes.ts";
 import qualitativeAnalysisRoutes from "@/apps/db-worker/src/routes/qualitativeAnalysisRoutes.ts";
+import contextualInquiryRoutes from "@/apps/db-worker/src/routes/contextualInquiryRoutes.ts";
 
 // Standalone controller imports
 import {
@@ -34,6 +35,7 @@ router.use("/heuristic-evaluation", heuristicEvaluationRoutes);
 router.use("/heuristics", heuristicManagementRoutes);
 router.use("/notifications", notificationRoutes);
 router.use("/qualitative-analysis", qualitativeAnalysisRoutes);
+router.use("/contextual-inquiry", contextualInquiryRoutes);
 
 // Standalone routes
 router.get("/files", getFiles);

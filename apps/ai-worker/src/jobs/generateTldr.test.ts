@@ -86,6 +86,51 @@ describe("buildTldrPrompt localization", () => {
       expect(prompt).toContain("include or mention any severity ratings");
     });
   });
+
+  describe("buildTldrPrompt contextual inquiry behavior", () => {
+    it("should include affinity observations and workarounds without the No Issues / No Violations audit policy", () => {
+      const ciStudy = {
+        id: "study-ci-1",
+        type: "CONTEXTUAL_INQUIRY",
+        name: "Invoice Workflow Inquiry",
+        contextualInquiry: {
+          summary: "Analysts copy invoice IDs into local spreadsheets.",
+          affinityDiagram: {
+            themes: [
+              {
+                title: "Spreadsheet Shadow Systems",
+                groups: [
+                  {
+                    title: "Manual Copy-Paste",
+                    notes: [{ observation: "Copies IDs into Excel before saving" }],
+                  },
+                ],
+              },
+            ],
+          },
+          sequenceModel: {
+            sequences: [
+              {
+                title: "Reconcile Invoice",
+                steps: [{ action: "Paste into Excel", isWorkaround: true, breakdowns: [] }],
+              },
+            ],
+          },
+          flowModel: { flows: [], breakdowns: [] },
+          artifactModel: { artifacts: [{ name: "Excel Tracker", breakdowns: [], workarounds: ["Color-codes rows"] }] },
+          culturalModel: { influencers: [] },
+          physicalModel: { environmentType: "digital", summary: "Dual windows", interruptions: [] },
+        },
+      };
+
+      const prompt = buildTldrPrompt(ciStudy);
+      expect(prompt).toContain("Copies IDs into Excel before saving");
+      expect(prompt).toContain("Workaround: Paste into Excel");
+      expect(prompt).toContain("Color-codes rows");
+      expect(prompt).toContain("Always return 1 to 3 substantive takeaways");
+      expect(prompt).not.toContain("No Issues / No Violations Policy");
+    });
+  });
 });
 
 

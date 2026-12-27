@@ -111,9 +111,13 @@ export async function dbFinalizeStudy(data: {
             bucket,
             key: f.key,
             originalName: f.name,
-            size: f.size,
+            size:
+              typeof f.size === "number"
+                ? Math.min(Math.max(0, Math.round(f.size)), 2_147_483_647)
+                : null,
             fileType: convertToFileType(f.type),
             imageType: convertToImageType(f.type),
+            identifier: f.identifier || null,
             figmaFileKey: f.figmaFileKey || null,
             figmaNodeId: f.figmaNodeId || null,
             figmaFrameName: f.figmaFrameName || null,
@@ -211,6 +215,23 @@ export async function dbGetStudy(studyId: string, userId: string) {
           include: {
             _count: { select: { insights: true } },
             insights: true,
+          },
+        },
+        contextualInquiry: {
+          include: {
+            personas: {
+              include: {
+                persona: {
+                  select: {
+                    id: true,
+                    studyId: true,
+                    name: true,
+                    description: true,
+                    photoFileId: true,
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -345,6 +366,9 @@ export async function dbGetStudies(userId: string, teamId?: string) {
           },
         },
         qualitativeAnalysis: {
+          select: { coverImageKey: true },
+        },
+        contextualInquiry: {
           select: { coverImageKey: true },
         },
       },
@@ -556,6 +580,9 @@ export async function dbUpdateStudyStatus(
             break;
           case "QUAL_ANALYSIS":
             routePrefix = "/analysis";
+            break;
+          case "CONTEXTUAL_INQUIRY":
+            routePrefix = "/inquiry";
             break;
           case "LIVE_SESSION":
             routePrefix = "/live";
@@ -1090,6 +1117,23 @@ export async function dbGetStudyByShareToken(shareToken: string) {
             },
             researchQuestions: { orderBy: { sortOrder: "asc" as const } },
             hypotheses: { orderBy: { sortOrder: "asc" as const } },
+          },
+        },
+        contextualInquiry: {
+          include: {
+            personas: {
+              include: {
+                persona: {
+                  select: {
+                    id: true,
+                    name: true,
+                    description: true,
+                    studyId: true,
+                    photoFile: { select: { key: true } },
+                  },
+                },
+              },
+            },
           },
         },
       },
