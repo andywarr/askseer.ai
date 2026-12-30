@@ -624,5 +624,17 @@ describe("autoRefillService", () => {
 
       expect(result).toEqual(teamAtThreshold);
     });
+
+    it("should return null in development mode without querying the database", async () => {
+      const originalNodeEnv = process.env.NODE_ENV;
+      vi.stubEnv("NODE_ENV", "development");
+      try {
+        const result = await dbGetTeamsNeedingAutoRefill("team-123");
+        expect(result).toBeNull();
+        expect(prisma.team.findUnique).not.toHaveBeenCalled();
+      } finally {
+        vi.stubEnv("NODE_ENV", originalNodeEnv ?? "test");
+      }
+    });
   });
 });

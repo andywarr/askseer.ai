@@ -13,6 +13,7 @@ import { logger } from "@/apps/shared/logger";
 import {
   PERSONAL_PERSONA_COST_CENTS,
   COMPANY_PERSONA_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 
 // Component imports
@@ -92,9 +93,11 @@ export default async function Page({ params }: PageProps) {
   });
 
   const personaName = persona?.name || tb("untitled");
-  const studyCostCents = team?.companyId
-    ? COMPANY_PERSONA_COST_CENTS
-    : PERSONAL_PERSONA_COST_CENTS;
+  const studyCostCents = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_PERSONA_COST_CENTS
+      : PERSONAL_PERSONA_COST_CENTS,
+  );
 
   return (
     <>

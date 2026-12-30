@@ -12,6 +12,7 @@ import { getContextualInquiryUploadPolicyForTeam } from "@/apps/nextjs-app/lib/d
 import {
   PERSONAL_CONTEXTUAL_INQUIRY_COST_CENTS,
   COMPANY_CONTEXTUAL_INQUIRY_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 
 // Component imports
@@ -53,9 +54,11 @@ export default async function Page({ params }: PageProps) {
   ]);
 
   const uploadPolicy = getContextualInquiryUploadPolicyForTeam(team);
-  const studyCostCents = team?.companyId
-    ? COMPANY_CONTEXTUAL_INQUIRY_COST_CENTS
-    : PERSONAL_CONTEXTUAL_INQUIRY_COST_CENTS;
+  const studyCostCents = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_CONTEXTUAL_INQUIRY_COST_CENTS
+      : PERSONAL_CONTEXTUAL_INQUIRY_COST_CENTS,
+  );
 
   logger.info("New contextual inquiry page rendered successfully", {
     userId: user.id,

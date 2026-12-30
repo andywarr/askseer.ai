@@ -17,6 +17,7 @@ import { logger } from "@/apps/shared/logger";
 import {
   PERSONAL_MIN_STUDY_COST_CENTS,
   COMPANY_MIN_STUDY_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 
 // Custom component imports
@@ -60,9 +61,11 @@ export default async function Page() {
     !domainInfo.company &&
     !!domainInfo.domain;
 
-  const studyCostCents = team?.companyId
-    ? COMPANY_MIN_STUDY_COST_CENTS
-    : PERSONAL_MIN_STUDY_COST_CENTS;
+  const studyCostCents = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_MIN_STUDY_COST_CENTS
+      : PERSONAL_MIN_STUDY_COST_CENTS,
+  );
 
   // Parallel: fetch company role + team admin statuses at the same time
   const teamIds = Array.from(

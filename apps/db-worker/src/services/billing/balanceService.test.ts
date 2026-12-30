@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import prisma from "@/apps/db-worker/src/services/db.ts";
 import {
   dbAdjustTeamBalance,
@@ -6,6 +6,13 @@ import {
   dbRefundBalanceForStudy,
   dbGetBalanceLedger,
 } from "../index.ts";
+import { getStudyCostCents } from "./balanceService.ts";
+import {
+  isBillingFree,
+  getEffectiveCostCents,
+  PERSONAL_EVALUATION_COST_CENTS,
+  COMPANY_QUAL_ANALYSIS_COST_CENTS,
+} from "@/apps/shared/pricing.ts";
 
 // Mock notification service
 vi.mock("../../user/notificationService.ts", () => ({
@@ -363,6 +370,71 @@ describe("balanceService", () => {
         })
       );
       expect(result.totalPages).toBe(10);
+    });
+  });
+
+  describe("development mode free billing", () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+
+    afterEach(() => {
+      vi.stubEnv("NODE_ENV", originalNodeEnv ?? "test");
+    });
+
+    it("returns 0 effective cost in development and catalog cost in production", () => {
+      vi.stubEnv("NODE_ENV", "development");
+      expect(isBillingFree()).toBe(true);
+      expect(getEffectiveCostCents(PERSONAL_EVALUATION_COST_CENTS)).toBe(0);
+      expect(getStudyCostCents(null, "HEURISTIC_EVALUATION")).toBe(0);
+      expect(getStudyCostCents("company-1", "QUAL_ANALYSIS")).toBe(0);
+
+      vi.stubEnv("NODE_ENV", "production");
+      expect(isBillingFree()).toBe(false);
+      expect(getEffectiveCostCents(PERSONAL_EVALUATION_COST_CENTS)).toBe(
+        PERSONAL_EVALUATION_COST_CENTS,
+      );
+      expect(getStudyCostCents(null, "HEURISTIC_EVALUATION")).toBe(
+        PERSONAL_EVALUATION_COST_CENTS,
+      );
+      expect(getStudyCostCents("company-1", "QUAL_ANALYSIS")).toBe(
+        COMPANY_QUAL_ANALYSIS_COST_CENTS,
+      );
+    });
+
+    it("skips balance deduction and ledger writes in development mode", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      vi.mocked(prisma.study.findUnique).mockResolvedValue({
+        id: "study-dev-1",
+        teamId: "team-123",
+        type: "HEURISTIC_EVALUATION",
+        team: { companyId: null, balanceCents: 0 },
+      } as any);
+
+      const result = await dbConsumeBalanceForStudy("study-dev-1", "user-1");
+
+      expect(result).toEqual({
+        id: "team-123",
+        balanceCents: 0,
+        teamId: "team-123",
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("skips balance refund and ledger writes in development mode", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      vi.mocked(prisma.study.findUnique).mockResolvedValue({
+        id: "study-dev-1",
+        teamId: "team-123",
+        type: "HEURISTIC_EVALUATION",
+        team: { companyId: "company-1", balanceCents: 0 },
+      } as any);
+
+      const result = await dbRefundBalanceForStudy("study-dev-1", "user-1");
+
+      expect(result).toEqual({
+        id: "team-123",
+        balanceCents: 0,
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });

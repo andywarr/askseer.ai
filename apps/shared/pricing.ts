@@ -60,3 +60,20 @@ export const STUDY_PRICING = {
     INITIAL_BALANCE_CENTS,
   }
 } as const;
+
+/**
+ * Returns true when running in local development mode (`NODE_ENV === "development"`),
+ * where all study and session charges are waived ($0) so developers don't need to
+ * manage team balances. Production and test environments use the defined pricing above.
+ */
+export function isBillingFree(): boolean {
+  return process.env.NODE_ENV === "development";
+}
+
+/**
+ * Resolves the effective charge in cents for a given catalog study/session cost.
+ * Returns 0 in development mode, or the catalog cost in production/test.
+ */
+export function getEffectiveCostCents(catalogCostCents: number): number {
+  return isBillingFree() ? 0 : catalogCostCents;
+}

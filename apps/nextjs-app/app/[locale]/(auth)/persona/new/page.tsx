@@ -13,6 +13,7 @@ import { logger } from "@/apps/shared/logger";
 import {
   PERSONAL_PERSONA_COST_CENTS,
   COMPANY_PERSONA_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 
 // Component imports
@@ -59,9 +60,11 @@ export default async function Page({ params }: PageProps) {
 
   // Fetch selected team to determine current credits
   const team = user.selectedTeamId ? await getTeam(user.selectedTeamId) : null;
-  const studyCostCents = team?.companyId
-    ? COMPANY_PERSONA_COST_CENTS
-    : PERSONAL_PERSONA_COST_CENTS;
+  const studyCostCents = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_PERSONA_COST_CENTS
+      : PERSONAL_PERSONA_COST_CENTS,
+  );
 
   // Check if user can purchase credits
   const canPurchaseCredits = user.selectedTeamId

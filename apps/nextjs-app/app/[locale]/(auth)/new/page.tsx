@@ -11,6 +11,7 @@ import { logger } from "@/apps/shared/logger";
 import {
   PERSONAL_MIN_STUDY_COST_CENTS,
   COMPANY_MIN_STUDY_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 
 // UI component imports
@@ -49,9 +50,11 @@ export default async function Page() {
     getCompanyByMyDomain(),
   ]);
 
-  const studyCostCents = team?.companyId
-    ? COMPANY_MIN_STUDY_COST_CENTS
-    : PERSONAL_MIN_STUDY_COST_CENTS;
+  const studyCostCents = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_MIN_STUDY_COST_CENTS
+      : PERSONAL_MIN_STUDY_COST_CENTS,
+  );
 
   let canCreatePersonas = true;
   if (domainInfo.company?.id) {

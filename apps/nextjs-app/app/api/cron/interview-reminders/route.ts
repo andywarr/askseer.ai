@@ -8,6 +8,7 @@ import { logger } from "@/apps/shared/logger";
 import {
   PERSONAL_INTERVIEW_COST_CENTS,
   COMPANY_INTERVIEW_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 
 export async function GET(req: NextRequest) {
@@ -201,9 +202,15 @@ export async function GET(req: NextRequest) {
         for (const session of sessions) {
           const team = session.interview.study.team;
           const isCompany = !!team.companyId;
-          const costCents = isCompany
-            ? COMPANY_INTERVIEW_COST_CENTS
-            : PERSONAL_INTERVIEW_COST_CENTS;
+          const costCents = getEffectiveCostCents(
+            isCompany
+              ? COMPANY_INTERVIEW_COST_CENTS
+              : PERSONAL_INTERVIEW_COST_CENTS,
+          );
+
+          if (costCents <= 0) {
+            continue;
+          }
 
           try {
             await fetch(`${dbWorkerUrl}/api/team/balance/adjust`, {
