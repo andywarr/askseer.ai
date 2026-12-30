@@ -22,6 +22,7 @@ import { getInterviewData } from "@/apps/nextjs-app/lib/actions/interview-action
 import {
   PERSONAL_INTERVIEW_COST_CENTS,
   COMPANY_INTERVIEW_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 
 import { FileText } from "lucide-react";
@@ -121,9 +122,11 @@ export default async function InterviewDetailPage({
     getTranslations({ locale, namespace: "StudyMetadata" }),
   ]);
 
-  const sessionCostCents = team?.companyId
-    ? COMPANY_INTERVIEW_COST_CENTS
-    : PERSONAL_INTERVIEW_COST_CENTS;
+  const sessionCostCents = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_INTERVIEW_COST_CENTS
+      : PERSONAL_INTERVIEW_COST_CENTS,
+  );
 
   const canManageStudy = isOwner || isTeamAdmin;
   const isBookmarked = bookmarkedStudyIds.includes(id);

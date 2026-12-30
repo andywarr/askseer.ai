@@ -20,6 +20,7 @@ import { updateSelectedTeamAction } from "@/apps/nextjs-app/lib/actions/team-act
 import {
   PERSONAL_MIN_STUDY_COST_CENTS,
   COMPANY_MIN_STUDY_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 import {
   Popover,
@@ -180,9 +181,11 @@ export function SidebarTeamSwitcher({
       }).format(activeTeamBalance / 100);
     } else {
       // For non-admins, hide exact balance but show low/no funds warnings
-      const studyCost = activeTeam?.companyId
-        ? COMPANY_MIN_STUDY_COST_CENTS
-        : PERSONAL_MIN_STUDY_COST_CENTS;
+      const studyCost = getEffectiveCostCents(
+        activeTeam?.companyId
+          ? COMPANY_MIN_STUDY_COST_CENTS
+          : PERSONAL_MIN_STUDY_COST_CENTS,
+      );
 
       if (activeTeamBalance < studyCost) {
         activeTeamBalanceLabel = t("noFunds");
@@ -191,9 +194,11 @@ export function SidebarTeamSwitcher({
       }
     }
 
-    const studyCost = activeTeam?.companyId
-      ? COMPANY_MIN_STUDY_COST_CENTS
-      : PERSONAL_MIN_STUDY_COST_CENTS;
+    const studyCost = getEffectiveCostCents(
+      activeTeam?.companyId
+        ? COMPANY_MIN_STUDY_COST_CENTS
+        : PERSONAL_MIN_STUDY_COST_CENTS,
+    );
 
     if (activeTeamBalance < studyCost) {
       activeTeamBalanceClass = "text-red-500";

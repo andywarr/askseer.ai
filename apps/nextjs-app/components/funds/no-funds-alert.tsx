@@ -6,6 +6,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { AlertTriangle, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/apps/nextjs-app/components/ui/alert";
 import { Button } from "@/apps/nextjs-app/components/ui/button";
+import { isBillingFree } from "@/apps/shared/pricing";
 
 const SESSION_STORAGE_KEY = "noFundsAlertDismissedTeamId";
 
@@ -57,7 +58,7 @@ export function NoFundsAlert({
     return null;
   }
 
-  if (balanceCents >= studyCostCents) {
+  if (isBillingFree() || balanceCents >= studyCostCents) {
     return null;
   }
 

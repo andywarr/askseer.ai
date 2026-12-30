@@ -25,6 +25,8 @@ import {
   COMPANY_INTERVIEW_COST_CENTS,
   PERSONAL_MIN_STUDY_COST_CENTS,
   COMPANY_MIN_STUDY_COST_CENTS,
+  isBillingFree,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing.ts";
 
 // ============================================================================
@@ -38,26 +40,35 @@ export function getStudyCostCents(
   companyId: string | null | undefined,
   studyType?: StudyType | null,
 ): number {
+  let catalogCost: number;
   if (companyId) {
-    if (studyType === "PERSONA") return COMPANY_PERSONA_COST_CENTS;
-    if (studyType === "QUAL_ANALYSIS") return COMPANY_QUAL_ANALYSIS_COST_CENTS;
-    if (studyType === "CONTEXTUAL_INQUIRY")
-      return COMPANY_CONTEXTUAL_INQUIRY_COST_CENTS;
-    if (studyType === "LIVE_SESSION") return COMPANY_LIVE_SESSION_COST_CENTS;
-    if (studyType === "INTERVIEW") return COMPANY_INTERVIEW_COST_CENTS;
-    if (studyType === "COGNITIVE_WALKTHROUGH")
-      return COMPANY_WALKTHROUGH_COST_CENTS;
-    return COMPANY_EVALUATION_COST_CENTS;
+    if (studyType === "PERSONA") catalogCost = COMPANY_PERSONA_COST_CENTS;
+    else if (studyType === "QUAL_ANALYSIS")
+      catalogCost = COMPANY_QUAL_ANALYSIS_COST_CENTS;
+    else if (studyType === "CONTEXTUAL_INQUIRY")
+      catalogCost = COMPANY_CONTEXTUAL_INQUIRY_COST_CENTS;
+    else if (studyType === "LIVE_SESSION")
+      catalogCost = COMPANY_LIVE_SESSION_COST_CENTS;
+    else if (studyType === "INTERVIEW")
+      catalogCost = COMPANY_INTERVIEW_COST_CENTS;
+    else if (studyType === "COGNITIVE_WALKTHROUGH")
+      catalogCost = COMPANY_WALKTHROUGH_COST_CENTS;
+    else catalogCost = COMPANY_EVALUATION_COST_CENTS;
+  } else {
+    if (studyType === "PERSONA") catalogCost = PERSONAL_PERSONA_COST_CENTS;
+    else if (studyType === "QUAL_ANALYSIS")
+      catalogCost = PERSONAL_QUAL_ANALYSIS_COST_CENTS;
+    else if (studyType === "CONTEXTUAL_INQUIRY")
+      catalogCost = PERSONAL_CONTEXTUAL_INQUIRY_COST_CENTS;
+    else if (studyType === "LIVE_SESSION")
+      catalogCost = PERSONAL_LIVE_SESSION_COST_CENTS;
+    else if (studyType === "INTERVIEW")
+      catalogCost = PERSONAL_INTERVIEW_COST_CENTS;
+    else if (studyType === "COGNITIVE_WALKTHROUGH")
+      catalogCost = PERSONAL_WALKTHROUGH_COST_CENTS;
+    else catalogCost = PERSONAL_EVALUATION_COST_CENTS;
   }
-  if (studyType === "PERSONA") return PERSONAL_PERSONA_COST_CENTS;
-  if (studyType === "QUAL_ANALYSIS") return PERSONAL_QUAL_ANALYSIS_COST_CENTS;
-  if (studyType === "CONTEXTUAL_INQUIRY")
-    return PERSONAL_CONTEXTUAL_INQUIRY_COST_CENTS;
-  if (studyType === "LIVE_SESSION") return PERSONAL_LIVE_SESSION_COST_CENTS;
-  if (studyType === "INTERVIEW") return PERSONAL_INTERVIEW_COST_CENTS;
-  if (studyType === "COGNITIVE_WALKTHROUGH")
-    return PERSONAL_WALKTHROUGH_COST_CENTS;
-  return PERSONAL_EVALUATION_COST_CENTS;
+  return getEffectiveCostCents(catalogCost);
 }
 
 export async function dbAdjustTeamBalance(params: {
@@ -150,7 +161,7 @@ export async function dbAdjustTeamBalance(params: {
     });
 
     // Send balance notifications for consumption (amountCents < 0)
-    if (amountCents < 0 && previousTeam) {
+    if (amountCents < 0 && previousTeam && !isBillingFree()) {
       const threshold = previousTeam.autoRefillThreshold ?? studyCost * 2;
       const teamName = previousTeam.name || "Your team";
       const adminUserIds = previousTeam.memberships.map((m) => m.userId);
@@ -232,12 +243,25 @@ export async function dbConsumeBalanceForStudy(
         id: true,
         teamId: true,
         type: true,
-        team: { select: { companyId: true } },
+        team: { select: { companyId: true, balanceCents: true } },
       },
     });
     if (!study) throw new Error("Study not found");
     const teamId = study.teamId;
     const studyCost = getStudyCostCents(study.team?.companyId, study.type);
+
+    if (studyCost <= 0) {
+      logger.info("Skipping study balance consumption in free billing mode", {
+        studyId,
+        teamId,
+        byUserId,
+      });
+      return {
+        id: teamId,
+        balanceCents: study.team?.balanceCents ?? 0,
+        teamId,
+      };
+    }
 
     // Deduct study cost from team balance and record ledger
     const result = await dbAdjustTeamBalance({
@@ -271,12 +295,25 @@ export async function dbRefundBalanceForStudy(
         id: true,
         teamId: true,
         type: true,
-        team: { select: { companyId: true } },
+        team: { select: { companyId: true, balanceCents: true } },
       },
     });
     if (!study) throw new Error("Study not found");
     const teamId = study.teamId;
     const studyCost = getStudyCostCents(study.team?.companyId, study.type);
+
+    if (studyCost <= 0) {
+      logger.info("Skipping study balance refund in free billing mode", {
+        studyId,
+        teamId,
+        byUserId,
+      });
+      return {
+        id: teamId,
+        balanceCents: study.team?.balanceCents ?? 0,
+      };
+    }
+
     return await dbAdjustTeamBalance({
       teamId,
       amountCents: studyCost,

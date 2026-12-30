@@ -26,6 +26,7 @@ import {
 import {
   PERSONAL_LIVE_SESSION_COST_CENTS,
   COMPANY_LIVE_SESSION_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 
 import { FileText } from "lucide-react";
@@ -112,9 +113,11 @@ export default async function LiveSessionDashboard({
       getTranslations({ locale, namespace: "StudyMetadata" }),
     ]);
 
-  const sessionCostCents = team?.companyId
-    ? COMPANY_LIVE_SESSION_COST_CENTS
-    : PERSONAL_LIVE_SESSION_COST_CENTS;
+  const sessionCostCents = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_LIVE_SESSION_COST_CENTS
+      : PERSONAL_LIVE_SESSION_COST_CENTS,
+  );
 
   const canManageStudy = isOwner || isTeamAdmin;
   const isBookmarked = bookmarkedStudyIds.includes(id);

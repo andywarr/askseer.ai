@@ -4,6 +4,8 @@ import { logger } from "@/apps/shared/logger";
 import {
   PERSONAL_INTERVIEW_COST_CENTS,
   COMPANY_INTERVIEW_COST_CENTS,
+  isBillingFree,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 import {
   requireAuth,
@@ -39,11 +41,13 @@ export async function createInterviewSession(
       return actionError("Please select a team before creating sessions.");
     }
     const team = await getTeam(user.selectedTeamId);
-    const perSessionCost = team?.companyId
-      ? COMPANY_INTERVIEW_COST_CENTS
-      : PERSONAL_INTERVIEW_COST_CENTS;
+    const perSessionCost = getEffectiveCostCents(
+      team?.companyId
+        ? COMPANY_INTERVIEW_COST_CENTS
+        : PERSONAL_INTERVIEW_COST_CENTS,
+    );
 
-    if (!team || (team?.balanceCents ?? 0) < perSessionCost) {
+    if (!team || (!isBillingFree() && (team?.balanceCents ?? 0) < perSessionCost)) {
       return actionError(
         `Insufficient funds. Creating a session costs $${(perSessionCost / 100).toFixed(2)}.`,
       );
@@ -66,12 +70,14 @@ export async function createInterviewSession(
     const { data } = await res.json();
 
     // Charge for the session
-    await addTeamBalance({
-      teamId: user.selectedTeamId,
-      amountCents: -perSessionCost,
-      byUserId: user.id,
-      reason: "consume_interview_session",
-    });
+    if (perSessionCost > 0) {
+      await addTeamBalance({
+        teamId: user.selectedTeamId,
+        amountCents: -perSessionCost,
+        byUserId: user.id,
+        reason: "consume_interview_session",
+      });
+    }
 
     return actionSuccess({
       participantLink: data.participantLink,
@@ -692,27 +698,31 @@ export async function deleteInterviewSessionAction(
 
     // Refund if session was never started
     if (isScheduled && studyTeamId) {
-      const refundAmount = companyId
-        ? COMPANY_INTERVIEW_COST_CENTS
-        : PERSONAL_INTERVIEW_COST_CENTS;
-      try {
-        await addTeamBalance({
-          teamId: studyTeamId,
-          amountCents: refundAmount,
-          byUserId: user.id,
-          reason: "refund_session",
-        });
-        logger.info("Refunded interview session deletion", {
-          sessionId,
-          teamId: studyTeamId,
-          refundAmount,
-        });
-      } catch (refundError) {
-        logger.error("Failed to refund interview session deletion", {
-          sessionId,
-          teamId: studyTeamId,
-          error: refundError,
-        });
+      const refundAmount = getEffectiveCostCents(
+        companyId
+          ? COMPANY_INTERVIEW_COST_CENTS
+          : PERSONAL_INTERVIEW_COST_CENTS,
+      );
+      if (refundAmount > 0) {
+        try {
+          await addTeamBalance({
+            teamId: studyTeamId,
+            amountCents: refundAmount,
+            byUserId: user.id,
+            reason: "refund_session",
+          });
+          logger.info("Refunded interview session deletion", {
+            sessionId,
+            teamId: studyTeamId,
+            refundAmount,
+          });
+        } catch (refundError) {
+          logger.error("Failed to refund interview session deletion", {
+            sessionId,
+            teamId: studyTeamId,
+            error: refundError,
+          });
+        }
       }
     }
 

@@ -12,6 +12,7 @@ import { getAnalysisUploadPolicyForTeam } from "@/apps/nextjs-app/lib/db/study";
 import {
   PERSONAL_QUAL_ANALYSIS_COST_CENTS,
   COMPANY_QUAL_ANALYSIS_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 
 // Component imports
@@ -53,9 +54,11 @@ export default async function Page({ params }: PageProps) {
   ]);
 
   const uploadPolicy = getAnalysisUploadPolicyForTeam(team);
-  const studyCostCents = team?.companyId
-    ? COMPANY_QUAL_ANALYSIS_COST_CENTS
-    : PERSONAL_QUAL_ANALYSIS_COST_CENTS;
+  const studyCostCents = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_QUAL_ANALYSIS_COST_CENTS
+      : PERSONAL_QUAL_ANALYSIS_COST_CENTS,
+  );
 
   logger.info("New analysis page rendered successfully", {
     userId: user.id,

@@ -43,6 +43,8 @@ import {
   COMPANY_CONTEXTUAL_INQUIRY_COST_CENTS,
   COMPANY_LIVE_SESSION_COST_CENTS,
   COMPANY_INTERVIEW_COST_CENTS,
+  isBillingFree,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 import {
   getStudyUploadLimitForTeam,
@@ -823,12 +825,14 @@ export async function createLiveSessionRecords(
 
   // Balance check: verify team can afford all sessions
   const team = await getTeam(user.selectedTeamId);
-  const perSessionCost = team?.companyId
-    ? COMPANY_LIVE_SESSION_COST_CENTS
-    : PERSONAL_LIVE_SESSION_COST_CENTS;
+  const perSessionCost = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_LIVE_SESSION_COST_CENTS
+      : PERSONAL_LIVE_SESSION_COST_CENTS,
+  );
   const totalCost = perSessionCost * participantCount;
 
-  if (!team || (team?.balanceCents ?? 0) < totalCost) {
+  if (!team || (!isBillingFree() && (team?.balanceCents ?? 0) < totalCost)) {
     throw new Error(
       `Insufficient funds. Creating ${participantCount} session(s) costs $${(totalCost / 100).toFixed(2)}.`,
     );
@@ -847,12 +851,14 @@ export async function createLiveSessionRecords(
   }
 
   // Charge for the sessions
-  await addTeamBalance({
-    teamId: user.selectedTeamId,
-    amountCents: -totalCost,
-    byUserId: user.id,
-    reason: `consume_live_sessions_${participantCount}`,
-  });
+  if (totalCost > 0) {
+    await addTeamBalance({
+      teamId: user.selectedTeamId,
+      amountCents: -totalCost,
+      byUserId: user.id,
+      reason: `consume_live_sessions_${participantCount}`,
+    });
+  }
 
   return liveSessions;
 }
@@ -1117,27 +1123,31 @@ export async function deleteLiveSessionAction(
 
     // Refund if the session was never started
     if (isScheduled && teamId) {
-      const refundAmount = companyId
-        ? COMPANY_LIVE_SESSION_COST_CENTS
-        : PERSONAL_LIVE_SESSION_COST_CENTS;
-      try {
-        await addTeamBalance({
-          teamId,
-          amountCents: refundAmount,
-          byUserId: user.id,
-          reason: "refund_session",
-        });
-        logger.info("Refunded live session deletion", {
-          liveSessionId,
-          teamId,
-          refundAmount,
-        });
-      } catch (refundError) {
-        logger.error("Failed to refund live session deletion", {
-          liveSessionId,
-          teamId,
-          error: refundError,
-        });
+      const refundAmount = getEffectiveCostCents(
+        companyId
+          ? COMPANY_LIVE_SESSION_COST_CENTS
+          : PERSONAL_LIVE_SESSION_COST_CENTS,
+      );
+      if (refundAmount > 0) {
+        try {
+          await addTeamBalance({
+            teamId,
+            amountCents: refundAmount,
+            byUserId: user.id,
+            reason: "refund_session",
+          });
+          logger.info("Refunded live session deletion", {
+            liveSessionId,
+            teamId,
+            refundAmount,
+          });
+        } catch (refundError) {
+          logger.error("Failed to refund live session deletion", {
+            liveSessionId,
+            teamId,
+            error: refundError,
+          });
+        }
       }
     }
 
@@ -1309,9 +1319,9 @@ export async function finalizeAndQueueStudy(
   // Validate team balance
   const team = await getTeam(user.selectedTeamId);
   const config = STUDY_CONFIG[kind];
-  const perSessionCost = team?.companyId
-    ? config.companyCostCents
-    : config.personalCostCents;
+  const perSessionCost = getEffectiveCostCents(
+    team?.companyId ? config.companyCostCents : config.personalCostCents,
+  );
 
   // For live/interview studies, charge per-session × initial session count
   let sessionMultiplier = 1;
@@ -1336,7 +1346,7 @@ export async function finalizeAndQueueStudy(
   }
 
   const totalCostCents = perSessionCost * sessionMultiplier;
-  if (!team || (team?.balanceCents ?? 0) < totalCostCents) {
+  if (!team || (!isBillingFree() && (team?.balanceCents ?? 0) < totalCostCents)) {
     logger.warn(`Team lacks funds for ${kind} (finalize phase)`, {
       userId: user.id,
       teamId: user.selectedTeamId,
@@ -1442,18 +1452,20 @@ export async function finalizeAndQueueStudy(
 
     // Consume balance from the team for this study
     // For live/interview, charge per-session × count
-    if (
-      (kind === "live_session" || kind === "interview") &&
-      sessionMultiplier > 1
-    ) {
-      await addTeamBalance({
-        teamId: user.selectedTeamId!,
-        amountCents: -totalCostCents,
-        byUserId: user.id,
-        reason: `consume_study_${sessionMultiplier}_sessions`,
-      });
-    } else {
-      await consumeTeamBalanceByStudy(studyId, user.id);
+    if (totalCostCents > 0) {
+      if (
+        (kind === "live_session" || kind === "interview") &&
+        sessionMultiplier > 1
+      ) {
+        await addTeamBalance({
+          teamId: user.selectedTeamId!,
+          amountCents: -totalCostCents,
+          byUserId: user.id,
+          reason: `consume_study_${sessionMultiplier}_sessions`,
+        });
+      } else {
+        await consumeTeamBalanceByStudy(studyId, user.id);
+      }
     }
     logger.info(`${config.logLabel} finalized & queued`, {
       userId: user.id,
@@ -1977,14 +1989,16 @@ export async function runLiveStudyAnalysis(
     }
 
     // 7. Consume balance
-    try {
-      await consumeTeamBalanceByStudy(studyId, userId);
-    } catch (e) {
-      logger.error("Failed to consume team balance for live study analysis", {
-        studyId,
-        userId,
-        error: (e as Error)?.message,
-      });
+    if (!isBillingFree()) {
+      try {
+        await consumeTeamBalanceByStudy(studyId, userId);
+      } catch (e) {
+        logger.error("Failed to consume team balance for live study analysis", {
+          studyId,
+          userId,
+          error: (e as Error)?.message,
+        });
+      }
     }
 
     logger.info("Live study analysis queued successfully", {

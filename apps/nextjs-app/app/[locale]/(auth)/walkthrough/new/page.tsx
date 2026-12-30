@@ -13,6 +13,7 @@ import { getPluginSessionData } from "@/apps/nextjs-app/lib/auth/plugin-session"
 import {
   PERSONAL_WALKTHROUGH_COST_CENTS,
   COMPANY_WALKTHROUGH_COST_CENTS,
+  getEffectiveCostCents,
 } from "@/apps/shared/pricing";
 import { getBenchmarkContext } from "@/apps/nextjs-app/lib/actions/benchmark-actions";
 import { getCognitiveWalkthrough } from "@/apps/nextjs-app/lib/db/data";
@@ -85,9 +86,11 @@ export default async function Page({ params, searchParams }: PageProps) {
   ]);
 
   const maxFiles = getStudyUploadLimitForTeam(team);
-  const studyCostCents = team?.companyId
-    ? COMPANY_WALKTHROUGH_COST_CENTS
-    : PERSONAL_WALKTHROUGH_COST_CENTS;
+  const studyCostCents = getEffectiveCostCents(
+    team?.companyId
+      ? COMPANY_WALKTHROUGH_COST_CENTS
+      : PERSONAL_WALKTHROUGH_COST_CENTS,
+  );
 
   // Log plugin session info if present
   if (pluginSessionData) {
